@@ -8,6 +8,8 @@ on:
       - 'scripts/test-addon-permissions.py'
       - 'scripts/test-final-addon-permissions.py'
       - 'scripts/test-unblock-cron.py'
+      - 'scripts/repair-native-financial-cache.py'
+      - 'scripts/test-native-financial-cache.py'
       - '.github/workflows/permissions-cron.yml'
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - 'scripts/test-addon-permissions.py'
       - 'scripts/test-final-addon-permissions.py'
       - 'scripts/test-unblock-cron.py'
+      - 'scripts/repair-native-financial-cache.py'
+      - 'scripts/test-native-financial-cache.py'
       - '.github/workflows/permissions-cron.yml'
 jobs:
   isolated-fixtures:
@@ -30,3 +34,5 @@ jobs:
       - run: sudo "$(command -v python)" scripts/test-addon-permissions.py scripts/fix-addon-permissions.py
       - run: sudo "$(command -v python)" scripts/test-final-addon-permissions.py
       - run: sudo "$(command -v python)" scripts/test-unblock-cron.py
+
+      - run: sudo "$(command -v python)" scripts/test-native-financial-cache.py

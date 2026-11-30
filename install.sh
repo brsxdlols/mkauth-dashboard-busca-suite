@@ -502,6 +502,9 @@ printf '[suite-progress] 19/20\n'
 # Mandatory: a nonzero install/check status must stop the overall success message.
 echo '[pgcorte] Integrando patch PGCORTE DUAL STACK 1.3.1'
 python3 -u "${SCRIPT_DIR}/scripts/install-pgcorte-dual.py" "${BACKUP_DIR}/pgcorte-dual"
+# Repair disposable native caches last, after root-run PHP validations.
+echo '[rotinas] Revisando caches nativos de recebimento e boletos'
+python3 "${SCRIPT_DIR}/scripts/repair-native-financial-cache.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/native-financial-cache" || echo '[aviso] Revise as permissoes dos caches de recebimento e boletos; consulte o backup.'
 printf '[suite-progress] 20/20\n'
 echo "[OK] Todas as etapas da suite concluidas"
 echo "Instalacao concluida em: ${TARGET_ADMIN_DIR}"
