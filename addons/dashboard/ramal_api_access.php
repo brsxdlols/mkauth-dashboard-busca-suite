@@ -23,7 +23,7 @@ try{
  $rate=mka_ramal_rate_begin('/opt/mk-auth/dados/suite-ramal-password/rate-limits',$actor);$verified=false;
  try{
   $result=mka_ramal_reveal($db,$actor,$ramal['uuid_nas'],$password,$manifest['verify_method'],($_POST['stored']??'')==='1');$verified=true;
- }catch(Throwable $authError){$verified=false;}finally{mka_ramal_rate_end($rate,$verified);$password=null;unset($_POST['operator_password']);}
+ }catch(Throwable $authError){$verified=false;$reason='validation_error';$known=array('Senha incorreta.'=>'credential_or_account','Acesso vencido.'=>'expired_account','Sem permissao.'=>'permission_denied','Ramal nao encontrado.'=>'ramal_missing','Verificador nativo indisponivel.'=>'native_verifier_missing');if(isset($known[$authError->getMessage()]))$reason=$known[$authError->getMessage()];error_log('[suite-ramal-password] refusal_category='.$reason.' exception='.get_class($authError));}finally{mka_ramal_rate_end($rate,$verified);$password=null;unset($_POST['operator_password']);}
  if(!$verified){error_log('[suite-ramal-password] reauthentication refused');ramal_access_reply(403,array('error'=>'Senha do operador incorreta ou acesso indisponivel.'));}
  error_log('[suite-ramal-password] '.json_encode(array('actor'=>$actor,'ramal'=>$ramal['uuid_nas'],'action'=>'reveal')));ramal_access_reply(200,$result);
 }catch(Throwable $error){ramal_access_reply(409,array('error'=>'Nao foi possivel validar o acesso. Atualize a pagina ou consulte o administrador.'));}

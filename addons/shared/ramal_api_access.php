@@ -9,6 +9,14 @@ function mka_ramal_password_manifest($admin=null){
 function mka_ramal_has_permission($db,$actor,$name){$q=$db->prepare("SELECT 1 FROM sis_perm WHERE usuario=? AND nome=? AND permissao='sim' LIMIT 1");$q->bind_param('ss',$actor,$name);$q->execute();$yes=$q->get_result()->num_rows===1;$q->close();return $yes;}
 function mka_ramal_verify_operator_password($password,$stored,$method){
  if(!is_string($password)||$password===''||strlen($password)>1024||!is_string($stored)||$stored==='')return false;
+ // Addon bootstrap does not preload the native crypt class as the login page does.
+ if(!class_exists('MKAC_CRYPT',false)){
+  foreach(array('classes','libs')as$nativeDirectory){
+   $nativeCrypt=dirname(__DIR__,3).'/'.$nativeDirectory.'/crypt.class';
+   if(is_file($nativeCrypt)&&is_readable($nativeCrypt))require_once $nativeCrypt;
+   if(class_exists('MKAC_CRYPT',false))break;
+  }
+ }
  if(!is_callable(array('MKAC_CRYPT',$method)))throw new RuntimeException('Verificador nativo indisponivel.');
  if(call_user_func(array('MKAC_CRYPT',$method),$password,$stored)===true)return true;
  // Native MK-Auth also accepts legacy plain-text credentials. Never accept a hash as the password.
