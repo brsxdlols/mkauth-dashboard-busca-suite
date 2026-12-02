@@ -44,6 +44,8 @@ arquivos de rollback do reconciliador é configurável, sem excluir accounting.
 - Boleto: compatibilidade do gerador nativo de PDF verificada; geração não registra
   recebimentos. Diagnóstico de API distingue falha de transporte, acesso recusado
   e handshake interrompido, sem afirmar senha incorreta quando pode haver filtro.
+- Confirmação da senha do ramal usa a transformação do login nativo antes de
+  chamar o verificador, com suporte ao token legado e sem aceitar hash como senha.
 - Conexões exibem o motivo do accounting quando a sessão pode ser identificada
   pelo IP e horários. Um motivo administrativo não identifica sozinho o operador;
   User-Request também não comprova ação manual do cliente.

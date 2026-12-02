@@ -8,12 +8,16 @@ function check($condition,$message){if(!$condition)throw new RuntimeException($m
 try{
  require $helper;
  check(!class_exists('MKAC_CRYPT',false),'Fixture must start without native crypto');
- $hash=password_hash('fictitious-operator-password',PASSWORD_BCRYPT);
+ $hash=password_hash(hash('sha256','fictitious-operator-password'),PASSWORD_BCRYPT);
  $closed=false;try{mka_ramal_verify_operator_password('fictitious-operator-password',$hash,'verifyFixture');}catch(RuntimeException $e){$closed=true;}
  check($closed,'Missing native class must fail closed');
  file_put_contents($root.'/'.$library.'/crypt.class','<?php class MKAC_CRYPT { public static function verifyFixture($password,$stored){ return password_verify($password,$stored); } }');
  check(mka_ramal_verify_operator_password('fictitious-operator-password',$hash,'verifyFixture')===true,'Native verifier was not loaded on demand');
  check(class_exists('MKAC_CRYPT',false),'Native class must be loaded');
+ $legacy=hash('sha256','fictitious-operator-password');
+ check(mka_ramal_verify_operator_password('fictitious-operator-password',$legacy,'verifyFixture'),'Legacy native browser token rejected');
+ check(!mka_ramal_verify_operator_password($legacy,$legacy,'verifyFixture'),'Stored browser token accepted as entered password');
+ check(!mka_ramal_verify_operator_password('fictitious-operator-password',password_hash('fictitious-operator-password',PASSWORD_BCRYPT),'verifyFixture'),'Native browser transformation omitted');
  check(mka_ramal_verify_operator_password('wrong-password',$hash,'verifyFixture')===false,'Wrong password accepted');
  check(mka_ramal_verify_operator_password($hash,$hash,'verifyFixture')===false,'Stored hash accepted as password');
  check(mka_ramal_verify_operator_password('',$hash,'verifyFixture')===false,'Empty password accepted');

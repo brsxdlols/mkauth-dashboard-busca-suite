@@ -7,6 +7,15 @@ function mka_ramal_password_manifest($admin=null){
  return $info;
 }
 function mka_ramal_has_permission($db,$actor,$name){$q=$db->prepare("SELECT 1 FROM sis_perm WHERE usuario=? AND nome=? AND permissao='sim' LIMIT 1");$q->bind_param('ss',$actor,$name);$q->execute();$yes=$q->get_result()->num_rows===1;$q->close();return $yes;}
+// Match the native S2H5A6 browser function, including its UTF-16 surrogate encoding.
+function mka_ramal_native_password_token($password){
+ if(!is_string($password)||!preg_match('//u',$password))throw new RuntimeException('Senha com codificacao invalida.');
+ $bytes=preg_replace_callback('/[\xF0-\xF4][\x80-\xBF]{3}/',function($m){
+  $b=$m[0];$point=((ord($b[0])&7)<<18)|((ord($b[1])&63)<<12)|((ord($b[2])&63)<<6)|(ord($b[3])&63);
+  $point-=0x10000;$out='';foreach(array(0xD800|($point>>10),0xDC00|($point&1023))as$unit)$out.=chr(0xE0|($unit>>12)).chr(0x80|(($unit>>6)&63)).chr(0x80|($unit&63));return $out;
+ },$password);
+ return hash('sha256',$bytes);
+}
 function mka_ramal_verify_operator_password($password,$stored,$method){
  if(!is_string($password)||$password===''||strlen($password)>1024||!is_string($stored)||$stored==='')return false;
  // Addon bootstrap does not preload the native crypt class as the login page does.
@@ -18,10 +27,11 @@ function mka_ramal_verify_operator_password($password,$stored,$method){
   }
  }
  if(!is_callable(array('MKAC_CRYPT',$method)))throw new RuntimeException('Verificador nativo indisponivel.');
- if(call_user_func(array('MKAC_CRYPT',$method),$password,$stored)===true)return true;
- // Native MK-Auth also accepts legacy plain-text credentials. Never accept a hash as the password.
- if(preg_match('/^(?:\$|[a-f0-9]{32,128}$)/i',$stored))return false;
- return hash_equals($stored,$password);
+ $nativePassword=mka_ramal_native_password_token($password);
+ if(call_user_func(array('MKAC_CRYPT',$method),$nativePassword,$stored)===true)return true;
+ // Older native accounts store the browser token directly. Hash the entered text first,
+ // so providing either the stored token or a bcrypt hash never authenticates by itself.
+ return preg_match('/^[a-f0-9]{64}$/D',$stored)===1&&hash_equals($stored,$nativePassword);
 }
 function mka_ramal_source_ip($router,$manifest=null){
  $GLOBALS['mka_ramal_source_cached']=false;
