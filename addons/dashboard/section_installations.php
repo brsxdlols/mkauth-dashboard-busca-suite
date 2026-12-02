@@ -1,18 +1,13 @@
 <?php if(!isset($conn)||!function_exists('permissao')){http_response_code(403);return;} ?>
 <!-- Instalacoes -->
 
-            <?php if ((permissao('perm_instalacao'))) {
-                $installationCanCreateClient=permissao('perm_inscliente');
-                $installationCanEdit=permissao('perm_instAlterar');
-                $installationCanDelete=permissao('perm_instDeletar');
-                $installationNativeExt=is_file(__DIR__.'/../../instalar_alt.hhvm')?'.hhvm':'.php';
-                ?>
+            <?php if ((permissao('perm_instalacao'))) { ?>
 
                 <div class='col-12 mb-3 installation-highlight-target' id='solicitacoes-instalacao'>
                     <section class="mka-operation-card" data-dashboard-section="installations"><h2>Instalações pendentes</h2><p><a href="/admin/addons/busca_inteligente/instalacoes.php">Ver todas as instalações na Busca</a></p><div class="mka-operation-table"><table class='table table-sm'>
                         <thead>
                             <tr class="bg-primary text-uppercase">
-                                <th class='fw-bold text-light'>Ações</th>
+                                <th class='fw-bold text-light'></th>
                                 <th class='fw-bold text-light'>Instalação</th>
                                 <th class='fw-bold text-light'>Nome</th>
                                 <th class='fw-bold text-light'>Técnico</th>
@@ -25,7 +20,7 @@
                             <?php
 
                             $query_sis_instalacao = mysqli_query($conn, "
-							SELECT id, uuid_solic, disp, nome, login, tecnico, processamento AS data_cadastro 
+							SELECT uuid_solic, disp, nome, login, tecnico, processamento AS data_cadastro 
 							FROM sis_solic 
 							WHERE status = 'aberto' 
 							AND (datainst <= '$nova_data_1' OR visita <= '$nova_data_1' OR datainst IS NULL) 
@@ -56,18 +51,13 @@
 								$data_cadastro = !empty($inst['data_cadastro']) ? date("d/m/Y", strtotime($inst['data_cadastro'])) : "N/A"; // Formata a data
                             ?>
 
-                                <tr class='font-field' data-dashboard-installation-row tabindex="0" aria-label="Abrir informações da solicitação de instalação">
+                                <tr class='font-field' data-dashboard-installation-row tabindex="0" aria-label="Abrir instalação na Busca">
                                     <td class="">
-                                        <div class="mka-installation-actions" style="display:flex;flex-wrap:wrap;gap:7px;align-items:center">
-                                        <?php if($installationCanCreateClient){ ?><a class="btn btn-sm btn-primary" href="/admin/cliente_ins<?=htmlspecialchars($installationNativeExt,ENT_QUOTES,'UTF-8')?>?new_install=<?=rawurlencode($inst_uuid)?>" title="Incluir cliente a partir deste cadastro">Incluir cliente</a><?php } ?>
-                                        <?php if($installationCanEdit){ ?><a class="btn btn-sm btn-outline-primary" href="/admin/instalar_alt<?=htmlspecialchars($installationNativeExt,ENT_QUOTES,'UTF-8')?>?uuid=<?=rawurlencode($inst_uuid)?>">Alterar</a><?php } ?>
-                                        <a class="btn btn-sm btn-outline-secondary" href="/admin/instalacao_info<?=htmlspecialchars($installationNativeExt,ENT_QUOTES,'UTF-8')?>?uuid=<?=rawurlencode($inst_uuid)?>" data-dashboard-installation>Informações</a>
-                                        <?php if($installationCanDelete){ ?><form method="post" action="/admin/executar_instalacao<?=htmlspecialchars($installationNativeExt,ENT_QUOTES,'UTF-8')?>?acao=del.instalar" style="display:inline;margin:0" onsubmit="return confirm('Excluir esta solicitação de instalação?');"><input type="hidden" name="idinst[]" value="<?=(int)$inst['id']?>"><button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button></form><?php } ?>
-                                        </div>
+                                        <a href="/admin/addons/busca_inteligente/instalacoes.php?solicitacao=<?=rawurlencode($inst_uuid)?>" class="btn-link text-decoration-none" data-dashboard-installation>Ver instalação</a>
                                     </td>
                                     <td class=''><?php echo $inst_disponivel; ?></td>
-                                    <td class=''><?=htmlspecialchars((string)$inst_nome,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?> <strong>[<?=htmlspecialchars((string)$inst_login,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>]</strong></td>
-                                    <td class=''><?=htmlspecialchars((string)$inst_tecnico,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></td>
+                                    <td class=''><?php echo "$inst_nome <strong>[$inst_login]</strong>"; ?></td>
+                                    <td class=''><?php echo $inst_tecnico; ?></td>
 									<td class=''><?php echo $data_cadastro; ?></td> <!-- Exibe a data de cadastro -->
                                 </tr>
 
