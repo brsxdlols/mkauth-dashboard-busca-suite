@@ -5,6 +5,21 @@ if (!class_exists('MkaRouterosMiniApi')) {
     {
         private $socket = null;
         private $timeout;
+        private $failureCategory = null;
+
+        public function failureCategory() { return $this->failureCategory; }
+
+        private function classifyLoginFailure($reply)
+        {
+            foreach ($reply as $sentence) {
+                foreach ($sentence as $word) {
+                    if (strpos($word, '=message=') !== 0) continue;
+                    $message = strtolower(substr($word, 9));
+                    if (strpos($message, 'cannot log in') !== false || strpos($message, 'invalid user') !== false || strpos($message, 'password') !== false) return 'access_rejected';
+                }
+            }
+            return 'handshake_incomplete';
+        }
 
         public function __construct($timeout = 5)
         {
@@ -13,10 +28,12 @@ if (!class_exists('MkaRouterosMiniApi')) {
 
         public function connect($host, $user, $pass, $port = 8728)
         {
+            $this->disconnect();
+            $this->failureCategory = null;
             $errno = 0;
             $errstr = '';
             $this->socket = @fsockopen($host, $port, $errno, $errstr, $this->timeout);
-            if (!$this->socket) return false;
+            if (!$this->socket) { $this->failureCategory = 'tcp_unavailable'; return false; }
             stream_set_timeout($this->socket, $this->timeout);
 
             // Login moderno (RouterOS 6.43+).
@@ -33,6 +50,7 @@ if (!class_exists('MkaRouterosMiniApi')) {
                 if ($this->hasDone($reply) && $this->findRet($reply) === '') return true;
             }
 
+            $this->failureCategory = $this->classifyLoginFailure($reply);
             $this->disconnect();
             return false;
         }

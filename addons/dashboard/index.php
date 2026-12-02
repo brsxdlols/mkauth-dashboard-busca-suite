@@ -1,5 +1,7 @@
 <?php
+require_once __DIR__.'/website_request_dates.php';
 include('config.php');
+$radius_alert_payload = null;
 require_once __DIR__ . '/../shared/layout_mode.php';
 
 if (mka_suite_get_layout_mode($conn) === 'multi') {
@@ -27,7 +29,7 @@ if (isset($_SESSION['MM_Usuario'])) {
 
 ?>
 
-<head><?php include __DIR__.'/preview_runtime.php'; ?>
+<head><script src="installation_scroll.js?v=20261202-1" defer></script><?php include __DIR__.'/preview_runtime.php'; ?>
     <script src="/admin/addons/shared/admin_asset_paths.js?v=20261014-1"></script>
     <script src="../shared/ramal_sync_help.js?v=20261127-1"></script>
     <link rel="icon" type="image/jpeg" href="/mkfiles/logo.jpg">
@@ -1383,42 +1385,10 @@ if (isset($_SESSION['MM_Usuario'])) {
         $popup_clientes_sessao_duracao = isset($popup_clientes_sessao_duracao) ? max(1, min(15, (int) $popup_clientes_sessao_duracao)) : 3;
 
 
-        // Relação de grupos do usuário logado
-
-        $sql_usuario_grupos = mysqli_query($conn, "SELECT cli_grupos FROM sis_acesso WHERE login LIKE '$usuario_logado' AND cli_grupos NOT LIKE 'full_clientes%'");
-
-        if (!$sql_usuario_grupos) {
-            echo mysqli_error($conn);
-        }
-
-        while ($row = mysqli_fetch_array($sql_usuario_grupos)) {
-            $grupos_permitidos = $row['cli_grupos'];
-        }
-
-        if ($grupos_permitidos == "") {
-            $grupos = "c.grupo LIKE '%' AND";
-        } else {
-            $grupos_permitidos = explode(",", $grupos_permitidos);
-
-            $grupos = "(c.grupo = ";
-            foreach ($grupos_permitidos as $key => $value) {
-                if ($value == "ped_fil") {
-                    continue;
-                }
-                if ($value == "full_clientes") {
-                    $grupos = "(c.grupo LIKE '%' OR c.grupo = ";
-                    break;
-                }
-                $grupos .= "'$value' OR c.grupo = ";
-            }
-
-            if ($grupos != "(c.grupo = ") {
-                $grupos = substr($grupos, 0, -14);
-                $grupos .= ") AND ";
-            } else {
-                $grupos = "";
-            }
-        }
+        // Reuse the authenticated group scope; a missing operator must never mean all clients.
+        require_once __DIR__.'/../shared/support_attendance.php';
+        $grupos = '('.mka_attendance_scope($conn,(string)$usuario_logado).') AND ';
+        $busca = isset($_GET['busca']) && is_string($_GET['busca']) ? $_GET['busca'] : '';
 
         ?>
 
@@ -1480,7 +1450,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                 <div class="row g-1">
 
                     <div class="col form-floating mb-3">
-                        <input type="search" name="busca" form="dashboard-client-search" enterkeyhint="search" class="form-control" id="floatingInput" placeholder="Digite para procurar o cliente" value="<?php echo $busca; ?>" list="sugestoes">
+                        <input type="search" name="busca" form="dashboard-client-search" enterkeyhint="search" class="form-control" id="floatingInput" placeholder="Digite para procurar o cliente" value="<?php echo htmlspecialchars($busca,ENT_QUOTES,'UTF-8'); ?>" list="sugestoes">
                         <label for="floatingInput">Digite para procurar o cliente</label>
                     </div>
                     <div class="col-auto mb-3">
@@ -1640,7 +1610,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                 if ($total_alerta_instalacao > 0 && $query_alerta_instalacao && ($alerta_instalacao = mysqli_fetch_assoc($query_alerta_instalacao))) {
                     $alerta_nome = trim((string) $alerta_instalacao['nome']);
                     $alerta_login = trim((string) $alerta_instalacao['login']);
-                    $alerta_processamento = !empty($alerta_instalacao['processamento']) ? date('d/m/Y', strtotime($alerta_instalacao['processamento'])) : date('d/m/Y');
+                    $alerta_processamento = mka_website_request_date($conn,$alerta_instalacao['uuid_solic'],$alerta_instalacao['processamento']);
                     $alerta_titulo = 'Um novo cadastro foi realizado';
                     $alerta_resumo = $total_alerta_instalacao === 1
                         ? "Foi solicitada uma nova instalação pelo site e ela está aguardando atendimento."
@@ -1655,7 +1625,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                                     </span>
                                     <div>
                                         <p class="installation-alert-title"><?= $alerta_titulo; ?></p>
-                                        <p class="installation-alert-copy"><?= $alerta_resumo; ?> Último cadastro: <strong><?= $alerta_nome; ?> [<?= $alerta_login; ?>]</strong> em <?= $alerta_processamento; ?>.</p>
+                                        <p class="installation-alert-copy"><?= $alerta_resumo; ?> Último cadastro: <strong><?= $alerta_nome; ?> [<?= $alerta_login; ?>]</strong> <?= $alerta_processamento !== '' ? 'em '.htmlspecialchars($alerta_processamento,ENT_QUOTES,'UTF-8').'.' : '(data não registrada).'; ?></p>
                                     </div>
                                 </div>
                                 <span class="installation-alert-cta">Ver na dashboard</span>
@@ -1767,7 +1737,7 @@ if (isset($_SESSION['MM_Usuario'])) {
             /*if ($row['tit_vencidos'] > 0) {
                 $cli_atraso++;
             }*/
-            if ($username_on[trim(strtolower($row['login']))]) {
+            if (!empty($username_on[trim(strtolower($row['login']))])) {
                 $cli_on++;
                 if ($row['bloqueado'] == 'sim') {
                     $cli_bloq_online++;
@@ -2142,7 +2112,7 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                     var copy = wrapper.querySelector('.installation-alert-copy');
                     copy.textContent = data.total === 1 ? 'Foi solicitada uma nova instalação pelo site e ela está aguardando atendimento. Último cadastro: ' : 'Foram solicitadas ' + data.total + ' novas instalações pelo site e elas estão aguardando atendimento. Último cadastro: ';
                     var identity = document.createElement('strong');identity.textContent = data.latest.name + ' [' + data.latest.login + ']';
-                    copy.appendChild(identity);copy.appendChild(document.createTextNode(' em ' + data.latest.date + '.'));
+                    copy.appendChild(identity);copy.appendChild(document.createTextNode((data.latest.date ? ' em ' + data.latest.date + '.' : ' (data não registrada).')));
                 });
             }
             jQuery(document).on('click', '#link_excluir, .delete-installation-request', function() {
@@ -2249,15 +2219,13 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
 
                     event.preventDefault();
                     history.replaceState(null, '', '#solicitacoes-instalacao');
-                    alvo.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
+                    window.mkaScrollInstallationRequests();
 
                     window.setTimeout(destacarSolicitacoesInstalacao, 500);
                 });
 
                 if (window.location.hash === '#solicitacoes-instalacao') {
+                    window.mkaScrollInstallationRequests();
                     window.setTimeout(destacarSolicitacoesInstalacao, 250);
                 }
 

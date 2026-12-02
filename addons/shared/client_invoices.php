@@ -84,7 +84,16 @@ function mka_client_invoice_pdf($db,$uuid,$scope,$id,$directory=null) {
     $q->bind_param('si',$uuid,$id);$q->execute();$row=$q->get_result()->fetch_assoc();
     if(!$row||!preg_match('/^[a-zA-Z0-9-]{16,64}$/D',(string)$row['uuid_lanc']))throw new DomainException('Boleto não disponível para este cliente.');
     $directory=realpath($directory??(__DIR__.'/../../../print_pdf/boletos'));
-    if(!$directory||!is_writable($directory)||!method_exists('MKAC_PDF','FMTMAMMMMKTKAMMMTAUKHAMKUMHMTMTKH'))throw new RuntimeException('Native PDF generator unavailable');
+    foreach(array('shell'=>'MKAC_SHELL','pdf'=>'MKAC_PDF') as $name=>$class){
+        if(class_exists($class,false))continue;
+        foreach(array('classes','libs') as $layout){$native='/opt/mk-auth/'.$layout.'/'.$name.'.class';if(is_file($native)&&is_readable($native)){require_once $native;break;}}
+    }
+    $binding=null;
+    foreach(array(
+        array('FMTMAMMMMKTKAMMMTAUKHAMKUMHMTMTKH','MKAKUKTAMKTAUKTAUKTAKAHAUMAAUMAKUMT','MKAMMAUATAKMHMHMMMTAKMMAHAUKMKHKAAU','MKAMAATAHATMUMHKUAKATMKMHKUKAMUKAKA'),
+        array('FKUMMAKMAAHKUKHMTAMKTMUAKKTAUAKAH','MKAAKKMMHMAMUMUMKATMMMTAMKHAHKTKHAT','MKAKTMTKMKTAMAMAKATAKKAAUMMMHAHMHAU','MKAMHMMMTMHMHAKMHAMKUMMAHKMKMKTMKKA')
+    ) as $candidate){if(method_exists('MKAC_PDF',$candidate[0])){$binding=$candidate;break;}}
+    if(!$directory||!is_writable($directory)||$binding===null)throw new DomainException('Gerador nativo de PDF indisponível ou diretório de PDF sem permissão de escrita.');
     $file=$directory.'/'.$row['uuid_lanc'].'.pdf';$lockPath=$file.'.suite.lock';
     if(is_link($file)||is_link($lockPath))throw new RuntimeException('Unsafe PDF path');
     $lock=fopen($lockPath,'c');if(!$lock)throw new RuntimeException('PDF lock unavailable');
@@ -92,7 +101,7 @@ function mka_client_invoice_pdf($db,$uuid,$scope,$id,$directory=null) {
         if(!flock($lock,LOCK_EX|LOCK_NB))throw new DomainException('PDF em preparação. Aguarde alguns segundos e tente novamente.');
         // Native generator uses integer title IDs and the installation's own PDF layout.
         if(!is_file($file)||filemtime($file)<time()-30){
-            $job=new MKAC_PDF();$job->MKAKUKTAMKTAUKTAUKTAKAHAUMAAUMAKUMT='boleto';$job->MKAMMAUATAKMHMHMMMTAKMMAHAUKMKHKAAU=array('titulo'=>(int)$id);$job->MKAMAATAHATMUMHKUAKATMKMHKUKAMUKAKA=$file;$job->FMTMAMMMMKTKAMMMTAUKHAMKUMHMTMTKH();
+            $job=new MKAC_PDF();$job->{$binding[1]}='boleto';$job->{$binding[2]}=array('titulo'=>(int)$id);$job->{$binding[3]}=$file;$job->{$binding[0]}();
         }
         $deadline=microtime(true)+15;
         do {clearstatcache(true,$file);if(is_file($file)&&filesize($file)>5){$start=file_get_contents($file,false,null,0,5);$tail=file_get_contents($file,false,null,max(0,filesize($file)-1024));if($start==='%PDF-'&&strpos($tail,'%%EOF')!==false)return $file;}usleep(200000);}while(microtime(true)<$deadline);

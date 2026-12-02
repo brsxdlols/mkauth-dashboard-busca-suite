@@ -127,3 +127,5 @@ body.monitor-client>.leaflet-popup .popup{height:auto!important;min-height:100%!
 body.monitor-client>.leaflet-popup .popup-grid{height:auto!important;min-height:min-content!important;align-content:start!important;grid-auto-rows:minmax(min-content,auto)!important}
 body.monitor-client>.leaflet-popup .popup-grid>[data-info]{min-width:0;overflow-wrap:anywhere}
 }
+
+.mka-connection-reason{grid-column:1/-1;border-top:1px solid #dce5ee;padding-top:7px}

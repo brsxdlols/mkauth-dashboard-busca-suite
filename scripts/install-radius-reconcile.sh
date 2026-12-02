@@ -407,7 +407,7 @@ while ($row = $res->fetch_assoc()) {
     $nasRows[] = $row;
 }
 
-$stats = array('routers_ok' => 0, 'routers_fail' => 0, 'active_seen' => 0, 'already_online' => 0, 'reopened' => 0, 'inserted' => 0, 'errors' => 0);
+$stats = array('routers_ok' => 0, 'routers_fail' => 0, 'active_seen' => 0, 'already_online' => 0, 'accounting_stale' => 0, 'reopened' => 0, 'inserted' => 0, 'errors' => 0);
 $failedRouters = array();
 $allowedServices = allowed_ppp_services($cfg['ppp_services']);
 
@@ -471,20 +471,22 @@ foreach ($nasRows as $nas) {
 
         // mka-session-identity-v1: old NAS/session records do not prove this session is online.
         if ($session === '') { log_line("SKIP_MISSING_SESSION login=$login router=$router"); continue; }
-        $stmt = $db->prepare("SELECT radacctid FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NULL AND COALESCE(acctupdatetime,acctstarttime) >= DATE_SUB(NOW(),INTERVAL 3 MINUTE) ORDER BY radacctid DESC LIMIT 1");
+        $stmt = $db->prepare("SELECT radacctid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NULL ORDER BY radacctid DESC LIMIT 1");
         $stmt->bind_param('sss', $login, $router, $session);
         $stmt->execute();
         $online = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if ($online) {
             $stats['already_online']++;
+            // Stale accounting is diagnostic; it does not make an open session closed.
+            if (!empty($online['accounting_stale'])) $stats['accounting_stale']++;
             log_line("ONLINE_OK login=$login router=$router radacctid={$online['radacctid']}");
             continue;
         }
 
         $stopped = null;
         if ($session !== '') {
-            $stmt = $db->prepare("SELECT * FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? ORDER BY radacctid DESC LIMIT 1");
+            $stmt = $db->prepare("SELECT * FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NOT NULL ORDER BY radacctid DESC LIMIT 1");
             $stmt->bind_param('sss', $login, $router, $session);
             $stmt->execute();
             $stopped = $stmt->get_result()->fetch_assoc();

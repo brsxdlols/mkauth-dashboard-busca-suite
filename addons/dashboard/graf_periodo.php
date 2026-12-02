@@ -26,16 +26,16 @@ for ($i = $per_meses - 1; $i >= 0; $i--) {
     $mes_cap=date('m',strtotime("-$i month"));$ano_cap=date('Y',strtotime("-$i month"));
     if($i==0){$mes_cap=date('m');$ano_cap=date('Y');}
     $ano_mes=$ano_cap.'-'.$mes_cap;
-    $previsao_mes_[$ano_mes]=$dueMonths[$ano_mes]['fat_previsto']??null;
-    $a_receber_mes_[$ano_mes]=$dueMonths[$ano_mes]['f_pagar']??null;
-    $contas_a_pagar_[$ano_mes]=$payableMonths[$ano_mes]['contas_a_pagar']??null;
-    $tot_entrada_[$ano_mes]=$cashMonths[$ano_mes]['tot_entrada']??null;
-    $tot_saida_[$ano_mes]=$cashMonths[$ano_mes]['tot_saida']??null;
+    $previsao_mes_[$ano_mes]=$dueMonths[$ano_mes]['fat_previsto']??0;
+    $a_receber_mes_[$ano_mes]=$dueMonths[$ano_mes]['f_pagar']??0;
+    $contas_a_pagar_[$ano_mes]=$payableMonths[$ano_mes]['contas_a_pagar']??0;
+    $tot_entrada_[$ano_mes]=$cashMonths[$ano_mes]['tot_entrada']??0;
+    $tot_saida_[$ano_mes]=$cashMonths[$ano_mes]['tot_saida']??0;
     $cont_ticket_[$ano_mes]=$ticketMonths[$ano_mes]['ticket']??'0';
-    $estorno_entrada_[$ano_mes]=0;$estorno_entrada_[$ano_mes]+=$cashMonths[$ano_mes]['estorno_entrada']??null;
-    $estorno_saida_[$ano_mes]=0;$estorno_saida_[$ano_mes]+=$cashMonths[$ano_mes]['estorno_saida']??null;
-    $desc_emprestimo_[$ano_mes]=$cashMonths[$ano_mes]['emprestimo']??null;
-    $saldo_conta_[$ano_mes]=$balanceMonths[$ano_mes]??null;
+    $estorno_entrada_[$ano_mes]=0;$estorno_entrada_[$ano_mes]+=$cashMonths[$ano_mes]['estorno_entrada']??0;
+    $estorno_saida_[$ano_mes]=0;$estorno_saida_[$ano_mes]+=$cashMonths[$ano_mes]['estorno_saida']??0;
+    $desc_emprestimo_[$ano_mes]=$cashMonths[$ano_mes]['emprestimo']??0;
+    $saldo_conta_[$ano_mes]=$balanceMonths[$ano_mes]??0;
     $tot_entrada_[$ano_mes] = $tot_entrada_[$ano_mes] - $estorno_entrada_[$ano_mes] - $estorno_saida_[$ano_mes];
     $tot_entrada_[$ano_mes] = round($tot_entrada_[$ano_mes]);
 

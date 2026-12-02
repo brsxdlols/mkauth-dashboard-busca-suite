@@ -45,42 +45,38 @@ if ($query) {
                 break;
             }
         }
-        $apiPassword = '123456';
-        foreach (array('senha', 'password', 'pass', 'secret') as $passwordField) {
+        $apiPassword = null;
+        foreach (array('senha', 'password', 'pass') as $passwordField) {
             if (isset($row[$passwordField]) && trim((string) $row[$passwordField]) !== '') {
-                $apiPassword = trim((string) $row[$passwordField]);
+                $apiPassword = (string) $row[$passwordField];
                 break;
             }
         }
+        $port = 8728;
+        foreach (array('portaapi','api_port','portapi') as $portField) {
+            if (isset($row[$portField]) && ctype_digit((string)$row[$portField]) && (int)$row[$portField]>0 && (int)$row[$portField]<=65535) { $port=(int)$row[$portField]; break; }
+        }
+        $sourceIp = null;
+        if (filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)) {
+            $routeSocket=@stream_socket_client('udp://'.$ip.':'.$port,$routeErrno,$routeError,1);
+            if ($routeSocket) { $local=stream_socket_get_name($routeSocket,false); fclose($routeSocket); $candidate=strstr((string)$local,':',true); if(filter_var($candidate,FILTER_VALIDATE_IP))$sourceIp=$candidate; }
+        }
         $api = new MkaRouterosMiniApi(3);
-        $connected = @$api->connect($ip, $apiUser, $apiPassword);
+        $connected = $apiPassword !== null && @$api->connect($ip, $apiUser, $apiPassword, $port);
+        $category = $connected ? 'ok' : ($apiPassword === null ? 'credentials_missing' : $api->failureCategory());
         if ($connected) {
             $api->disconnect();
             $routersOk++;
             $reason = 'Conexão com a API realizada com sucesso';
         } else {
             $routersFail++;
-            $pingCode = null;
-            if (function_exists('exec')) {
-                $pingOutput = array();
-                $pingExit = 1;
-                @exec('ping -c 1 -W 1 ' . escapeshellarg($ip) . ' 2>&1', $pingOutput, $pingExit);
-                $pingCode = $pingExit;
-            }
-            $socketError = 0;
-            $socketMessage = '';
-            $socket = @fsockopen($ip, 8728, $socketError, $socketMessage, 2);
-            $portOpen = is_resource($socket);
-            if ($portOpen) fclose($socket);
-            if ($pingCode !== null && $pingCode !== 0) {
-                $reason = 'Sem ping ou sem rota até o IP';
-            } elseif (!$portOpen) {
-                $reason = 'Porta 8728 fechada ou indisponível';
-            } else {
-                $reason = 'Usuário ou senha da API inválidos';
-            }
+            if ($category === 'credentials_missing') $reason = 'Senha da API não cadastrada no ramal.';
+            elseif ($category === 'tcp_unavailable') $reason = 'API TCP na porta '.$port.' indisponível. Confira rota, serviço e filtros de origem; este teste não usa SSH.';
+            elseif ($category === 'access_rejected') $reason = 'A API recusou o acesso. Confira usuário, senha e Allowed Address do usuário; a recusa não identifica sozinha qual deles falhou.';
+            else $reason = 'A API não concluiu a autenticação. Confira Available From do serviço API, filtros de origem e protocolo/porta; este teste não usa SSH.';
+            if ($sourceIp !== null) $reason .= ' IP de origem do MK-AUTH: '.$sourceIp.'.';
         }
-        $routers[] = array('router' => $ip, 'name' => $routerName, 'ok' => $connected, 'reason' => $reason);
+        $routers[] = array('router' => $ip, 'name' => $routerName, 'ok' => $connected, 'reason' => $reason, 'category' => $category, 'api_port' => $port, 'source_ip' => $sourceIp);
     }
 }
 

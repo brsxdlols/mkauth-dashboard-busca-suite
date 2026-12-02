@@ -59,12 +59,17 @@ $dashTopMenuAliases = [
 ];
 $dashTopMenuClassMap = [
     'black' => 'is-black',
+    'white' => 'is-white',
+    'link' => 'is-link',
+    'success' => 'is-success',
+    'dark' => 'is-dark',
     'light' => 'is-light',
     'primary' => 'is-primary',
     'info' => 'is-info',
     'warning' => 'is-warning',
     'danger' => 'is-danger',
 ];
+$dashTopMenuColor = preg_replace('/^is-/', '', $dashTopMenuColor);
 $dashTopMenuKey = $dashTopMenuAliases[$dashTopMenuColor] ?? $dashTopMenuColor;
 $dashTopMenuClass = $dashTopMenuClassMap[$dashTopMenuKey] ?? 'is-warning';
 
@@ -82,7 +87,8 @@ if ($nproc > 0) $dashTopCpu = min(100, (int) round(($load[0] / $nproc) * 100)) .
 if (!defined('ADMIN2URL')) define('ADMIN2URL', '/admin/');
 ?>
 <style>
-html.has-navbar-fixed-top {
+/* The replacement menu is fixed on both legacy and current sessions. */
+html {
     padding-top: 3.25rem !important;
 }
 #sistema-corpo1 {
@@ -104,6 +110,12 @@ nav.navbar.is-fixed-top:not(#mkauth-dashboard-navbar) {
     z-index: 1030;
 }
 /* Cores herdadas do tema nativo do MK-AUTH. */
+#mkauth-dashboard-navbar.is-dark .navbar-item,
+#mkauth-dashboard-navbar.is-dark .navbar-link,
+#mkauth-dashboard-navbar.is-success .navbar-item,
+#mkauth-dashboard-navbar.is-success .navbar-link,
+#mkauth-dashboard-navbar.is-link .navbar-item,
+#mkauth-dashboard-navbar.is-link .navbar-link,
 #mkauth-dashboard-navbar.is-black .navbar-item,
 #mkauth-dashboard-navbar.is-black .navbar-link,
 #mkauth-dashboard-navbar.is-primary .navbar-item,

@@ -556,46 +556,9 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
     }
 
 
-    // Relação de grupos do usuário logado
-
-    $sql_usuario_grupos = mysqli_query($link, "SELECT cli_grupos FROM sis_acesso WHERE login LIKE '$usuario_logado' AND cli_grupos NOT LIKE 'full_clientes%'");
-
-    if (!$sql_usuario_grupos) {
-        echo mysqli_error($link);
-    }
-
-    while ($row = mysqli_fetch_array($sql_usuario_grupos)) {
-        $grupos_permitidos = $row['cli_grupos'];
-    }
-
-    if ($grupos_permitidos == "") {
-        $grupos = "c.grupo LIKE '%' AND";
-    } else {
-        $grupos_permitidos = explode(",", $grupos_permitidos);
-
-        $grupos = "(c.grupo = ";
-        foreach ($grupos_permitidos as $key => $value) {
-            if($value == "ped_fil"){
-                continue;
-            }
-            if($value == "full_clientes"){
-                $grupos = "(c.grupo LIKE '%' OR c.grupo = ";
-                break;
-            }
-            $grupos .= "'$value' OR c.grupo = ";
-
-        }
-
-        if($grupos != "(c.grupo = "){
-            $grupos = substr($grupos, 0, -14);
-            $grupos .= ") AND ";
-        }else{
-            $grupos ="";
-        }
-
-// echo "<br>GRUPOS ". $grupos;
-        
-    }
+    // Reuse the authenticated, prepared group lookup; missing operators have no scope.
+    require_once __DIR__.'/../shared/support_attendance.php';
+    $grupos = '(' . mka_attendance_scope($link, (string)$usuario_logado) . ') AND ';
 
     //Paginaçço
     $registros_por_pagina = isset($_GET['num_registros']) == '' ? '25' : $_GET['num_registros'];
@@ -1228,8 +1191,8 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
     <script src="../../menu.js.<?= $links_ext; ?>"></script>
 
 <?php include('../../rodape.php'); mka_perf_emit(); ?>
-<link rel="stylesheet" href="../shared/map_monitor.css?v=20261014-12">
-<script src="../shared/map_monitor.js?v=20261014-12"></script>
+<link rel="stylesheet" href="../shared/map_monitor.css?v=20261202-1">
+<script src="../shared/map_monitor.js?v=20261202-1"></script>
 <script src="../shared/search_client_modals.js?v=20261014-12" data-report-url="../../relatorios_u.<?= htmlspecialchars($links_ext, ENT_QUOTES, 'UTF-8'); ?>"></script>
 <script src="/admin/addons/shared/client_update_history.js?v=20261123-1" defer></script>
 </body>

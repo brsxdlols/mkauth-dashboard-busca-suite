@@ -1,5 +1,9 @@
 # Continuidade — Dashboard e Busca MK-AUTH
 
+## Publicação de 02/12/2026
+
+Correções e limites estão em [docs/correcoes-2026-12-02.md](docs/correcoes-2026-12-02.md). A retenção padrão do radius.log é de 30 dias nas instalações/atualizações compatíveis, preservando escolhas explícitas e todo histórico no banco. PGCORTE/PGAVISO tem opção própria, inicialmente desativada. A ampliação do Guardian IP continua separada e não deve ser anunciada como concluída.
+
 Resumo de 30/09/2026. Nao contem credenciais nem o historico integral da conversa.
 
 ## Ajuste separado em 13/10/2026

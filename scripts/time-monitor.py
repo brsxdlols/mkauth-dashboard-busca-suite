@@ -181,6 +181,24 @@ def prepare_chrony_config(backup_dir):
     return backup
 
 
+def ensure_chrony_sources():
+    def sources():
+        result=subprocess.run(['chronyc','-n','sources'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True,timeout=5)
+        if result.returncode:raise RuntimeError('Nao foi possivel consultar as fontes do Chrony: '+result.stdout[-300:])
+        return bool(re.search(r'(?m)^\s*[\^=#][*+?x~-]\s+',result.stdout))
+    if sources():return
+    # Adding a source is supported by old chrony releases and avoids restarting
+    # the daemon when a corrected configuration has not yet been loaded.
+    for host in SERVERS:
+        result=subprocess.run(['chronyc','add','server',host,'iburst'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True,timeout=5)
+        if result.returncode and not re.search(r'\b511\s+Source already present\b',result.stdout):
+            raise RuntimeError('Nao foi possivel adicionar fonte NTP ao Chrony: '+result.stdout[-300:])
+    for attempt in range(10):
+        if sources():return
+        time.sleep(.3)
+    raise RuntimeError('Chrony sem fontes NTP utilizaveis. Confira DNS, servidores configurados e acesso UDP 123; sincronizacao nao confirmada.')
+
+
 def repair(state,progress=None):
     progress=progress or (lambda label,percent:None)
     progress("Conferindo localidade e configuracoes",20)
@@ -211,6 +229,7 @@ def repair(state,progress=None):
         except Exception:
             if backup:shutil.copy2(str(backup),'/etc/chrony/chrony.conf')
             raise
+        ensure_chrony_sources()
         command(['chronyc','online']);command(['chronyc','burst','4/4']);time.sleep(2);command(['chronyc','makestep']);command(['chronyc','waitsync','10','0.5','0','2'])
     elif name in ('ntp','ntpsec'):
         binary=shutil.which('ntpd')

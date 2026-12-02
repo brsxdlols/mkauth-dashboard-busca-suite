@@ -10,8 +10,8 @@
   const all=[...merged.values()];
   return all.filter(row=>row.source!=='accounting_start'||!all.some(other=>other.source==='radius'&&other.type==='conectados'&&Math.abs(other.event_time-row.event_time)<=30)).sort((a,b)=>(b.event_time||0)-(a.event_time||0)).slice(0,5);
  }
- let logModal=null,logFocus=null,logRequest=null;
- function closeClientLog(){if(logRequest)logRequest.abort();logRequest=null;if(!logModal)return;const modal=logModal;logModal=null;modal.remove();if(logFocus&&logFocus.isConnected)logFocus.focus();logFocus=null;}
+ let logModal=null,logFocus=null,logRequest=null,logReasonRequest=null,logReasonTimeout=null;
+ function closeClientLog(){if(logReasonRequest)logReasonRequest.abort();logReasonRequest=null;clearTimeout(logReasonTimeout);logReasonTimeout=null;if(logRequest)logRequest.abort();logRequest=null;if(!logModal)return;const modal=logModal;logModal=null;modal.remove();if(logFocus&&logFocus.isConnected)logFocus.focus();logFocus=null;}
  function connectionRows(doc,login){
   const clean=node=>node.textContent.replace(/\s+/g,' ').trim(),norm=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
   for(const table of doc.querySelectorAll('table')){
@@ -28,6 +28,20 @@
   }
   throw Error('Não foi possível identificar o histórico de conexões nesta versão.');
  }
+ function normalizeHistoryDate(value){return String(value||'').replace(/\s+-\s+/g,' ').replace(/\s+/g,' ').trim();}
+ function loadConnectionReasons(login,records,cards,modal){
+  if(!records.some(record=>record['Fim']!=='—'))return;
+  const request=new AbortController();logReasonRequest=request;const reasonTimeout=setTimeout(()=>request.abort(),10000);logReasonTimeout=reasonTimeout;
+  fetch('/admin/addons/busca_inteligente/connection_reasons.php?login='+encodeURIComponent(login),{credentials:'same-origin',cache:'no-store',signal:request.signal}).then(response=>{if(!response.ok)throw Error('Motivo indisponível');return response.json();}).then(payload=>{
+   if(logModal!==modal)return;
+   records.forEach((record,index)=>{
+    if(record['Fim']==='—')return;
+    const matches=(Array.isArray(payload.items)?payload.items:[]).filter(item=>item.ip===record.IP&&Array.isArray(item.start)&&item.start.includes(normalizeHistoryDate(record['Início']))&&Array.isArray(item.end)&&item.end.includes(normalizeHistoryDate(record.Fim)));
+    const values=[...new Set(matches.map(item=>(item.raw?item.raw+' — ':'')+item.label))];
+    cards[index].reason.textContent=values.length===1?values[0]:(values.length?'Motivos divergentes nos registros desta sessão.':'Motivo não localizado para esta sessão.');
+   });
+  }).catch(()=>{if(logModal===modal)for(const card of cards)if(card.reason)card.reason.textContent='Não foi possível consultar o motivo desta sessão.';}).finally(()=>{clearTimeout(reasonTimeout);if(logReasonTimeout===reasonTimeout)logReasonTimeout=null;if(logReasonRequest===request)logReasonRequest=null;});
+ }
  function openClientLog(link,login,reportUrl){
   const url=new URL(reportUrl||link.getAttribute('href'),document.baseURI);if(url.origin!==location.origin||!/\/relatorios_u\.(hhvm|php)$/.test(url.pathname))return;
   closeClientLog();logFocus=link;const modal=el('dialog','mka-client-log-modal'),header=el('header'),title=el('span','','Últimas conexões — '+login),close=el('button','','Fechar'),content=el('div','mka-client-log-summary','Carregando conexões…');
@@ -37,10 +51,12 @@
   fetch(url.href,{credentials:'same-origin',cache:'no-store',signal:request.signal}).then(response=>{if(!response.ok)throw Error('Não foi possível consultar as conexões ('+response.status+').');return response.text();}).then(html=>{
    if(logModal!==modal)return;const rows=connectionRows(new DOMParser().parseFromString(html,'text/html'),login);content.replaceChildren();content.append(el('p','mka-client-log-note','Até 10 conexões recentes deste login. Tráfego conforme o registro da sessão.'));
    if(!rows.length){content.append(el('p','','Nenhuma conexão encontrada para este login.'));return;}
+   const reasonCards=[];
    rows.forEach((record,index)=>{const ongoing=record['Fim']==='—',card=el('article','mka-connection-card'+(index===0?(ongoing?' is-current-online':' is-current-offline'):''));
     if(index===0)card.append(el('div','mka-connection-state',ongoing?'● Conectado · sessão em andamento':'● Desconectado · última sessão encerrada'));
-    for(const [label,value] of Object.entries(record)){const field=el('div','mka-connection-field');field.append(el('b','',label),el('span','',label==='Fim'&&ongoing?'Em andamento':value));card.append(field);}content.append(card);
+    for(const [label,value] of Object.entries(record)){const field=el('div','mka-connection-field');field.append(el('b','',label),el('span','',label==='Fim'&&ongoing?'Em andamento':value));card.append(field);}const reasonCard={reason:null};if(!ongoing){const field=el('div','mka-connection-field mka-connection-reason');reasonCard.reason=el('span','','Consultando motivo…');field.append(el('b','','Motivo do encerramento'),reasonCard.reason);card.append(field);}reasonCards.push(reasonCard);content.append(card);
    });
+   loadConnectionReasons(login,rows,reasonCards,modal);
   }).catch(error=>{if(logModal===modal)content.textContent=error.name==='AbortError'?'A consulta demorou. Feche e abra novamente para tentar outra vez.':error.message;}).finally(()=>{clearTimeout(timeout);if(logRequest===request)logRequest=null;});
  }
  function decorateDetails(box){

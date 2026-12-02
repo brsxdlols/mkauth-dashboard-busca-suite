@@ -1,0 +1,50 @@
+name: Dashboard corrections and retention
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-22.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: suite_fixture_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      MK_TEST_DB_PASSWORD: suite_fixture_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y php-cli php-mysql
+      - name: PHP syntax
+        run: find addons scripts -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l >/dev/null
+      - name: Retention, NTP and protocol fixtures
+        run: |
+          python scripts/test-radius-retention.py
+          python scripts/test-cleanup-rollback.py
+          python scripts/test-php-log-retention.py
+          python scripts/test-chrony-sources.py
+          python scripts/test-chrony-compatibility.py
+          python scripts/test-time-monitor.py
+          python scripts/test-time-install.py
+          python scripts/test-routeros-api-diagnostics.py
+      - name: Dashboard behavior
+        run: |
+          node scripts/test-dashboard-pg-form.cjs
+          node scripts/test-map-monitor.js
+          php scripts/test-dashboard-pg-flags.php addons/dashboard/pg_flags.php
+          php scripts/test-dashboard-policies.php retention
+          php scripts/test-dashboard-policies.php causes
+          php scripts/test-dashboard-policies.php dates

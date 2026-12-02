@@ -432,6 +432,13 @@ python3 "${SCRIPT_DIR}/scripts/install-ipv6-menu-icon.py" "${TARGET_ADMIN_DIR}"
 printf '[suite-progress] 11/20\n'
 bash "${SCRIPT_DIR}/scripts/install-nfcom-dependency.sh" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/nfcom-dici-trafego"
 printf '[suite-progress] 12/20\n'
+python3 "${SCRIPT_DIR}/scripts/install-dashboard-pg-flags.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/dashboard-pg-flags"
+php "${SCRIPT_DIR}/scripts/install-dashboard-website-dates.php"
+if [ "${TARGET_ADMIN_DIR}" = /opt/mk-auth/admin ]; then
+  python3 "${SCRIPT_DIR}/scripts/install-radius-retention.py" "${BACKUP_DIR}/radius-retention"
+else
+  echo "[info] Retencao RADIUS: agendamento global preservado para destino alternativo."
+fi
 python3 "${SCRIPT_DIR}/scripts/install-cleanup.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/cleanup"
 python3 "${SCRIPT_DIR}/scripts/install-time-monitor.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/time-monitor"
 printf '[suite-progress] 13/20\n'

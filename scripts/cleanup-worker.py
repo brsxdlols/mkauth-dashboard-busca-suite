@@ -175,6 +175,114 @@ def backup_retention(root, keep, days, apply, report):
         db.close()
 
 
+def radius_rollback_retention(root, hours, apply, report):
+    import re
+
+    directory = safe(root, 'var/lib/mkauth_radius_ppp_reconcile')
+
+    if not directory.is_dir():
+        return
+
+    lock = safe(root, 'var/lib/mkauth_radius_ppp_reconcile/run.lock')
+
+    if not lock.is_file():
+        report['radius_rollback'] = 'Lock ausente; preservados'
+        return
+
+    fd = os.open(str(lock), os.O_RDWR | os.O_NOFOLLOW)
+
+    with os.fdopen(fd, 'r+') as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            report['radius_rollback'] = 'Ocupado; limpeza adiada'
+            return
+
+        cutoff = time.time() - hours * 3600
+        today = datetime.datetime.now().strftime('%Y%m%d')
+
+        result = {
+            'retention_hours': hours,
+            'candidates': 0,
+            'candidate_bytes': 0,
+            'removed': 0,
+            'removed_bytes': 0,
+            'deferred': 0
+        }
+
+        report['radius_rollback'] = result
+
+        opened_files = set()
+        if apply:
+            for process in Path('/proc').glob('[0-9]*'):
+                try:
+                    for handle in (process/'fd').iterdir():
+                        try:
+                            held = handle.stat()
+                            opened_files.add((held.st_dev, held.st_ino))
+                        except OSError:
+                            pass
+                except OSError:
+                    pass
+        for item in directory.iterdir():
+            match = re.fullmatch(
+                r'(reopen|offline)-rollback-([0-9]{8})[.]jsonl',
+                item.name
+            )
+
+            if not match or match.group(2) >= today:
+                continue
+
+            try:
+                info = item.lstat()
+            except FileNotFoundError:
+                continue
+
+            if not stat.S_ISREG(info.st_mode):
+                continue
+
+            if info.st_mtime >= cutoff:
+                continue
+
+            result['candidates'] += 1
+            result['candidate_bytes'] += info.st_size
+
+            if apply and (info.st_dev, info.st_ino) in opened_files:
+                result['deferred'] += 1
+                continue
+
+            if apply:
+                descriptor = os.open(
+                    str(item),
+                    os.O_RDONLY | os.O_NOFOLLOW
+                )
+
+                with os.fdopen(descriptor, 'rb') as archive:
+                    try:
+                        fcntl.flock(
+                            archive,
+                            fcntl.LOCK_EX | fcntl.LOCK_NB
+                        )
+                    except BlockingIOError:
+                        continue
+
+                    current = item.lstat()
+                    opened = os.fstat(archive.fileno())
+
+                    if (
+                        info.st_ino != opened.st_ino
+                        or info.st_dev != opened.st_dev
+                        or current.st_ino != opened.st_ino
+                        or current.st_dev != opened.st_dev
+                        or current.st_mtime >= cutoff
+                    ):
+                        continue
+
+                    item.unlink()
+                    result['removed'] += 1
+                    result['removed_bytes'] += current.st_size
+
+
 def docker_cleanup(apply, enabled, report):
     if not enabled:
         report['docker'] = 'Desativado na configuracao'
@@ -185,6 +293,14 @@ def docker_cleanup(apply, enabled, report):
     import shutil
     if not shutil.which('docker'):
         report['docker'] = 'Docker ausente'
+        return
+    try:
+        probe = subprocess.run(['docker', 'info'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        report['docker'] = 'Daemon indisponivel; limpeza Docker adiada'
+        return
+    if probe.returncode:
+        report['docker'] = 'Daemon indisponivel; limpeza Docker adiada'
         return
     # No volume prune, service restart, daemon.json edit or running-container removal.
     for args in (['container', 'prune'], ['image', 'prune'], ['builder', 'prune']):
@@ -220,15 +336,19 @@ def main():
         except BlockingIOError:
             print('Limpeza ja em execucao; ignorada')
             return
-        config = {'keep_backups': 15, 'temporary_days': 7, 'docker': True}
+        config = {'keep_backups': 15, 'temporary_days': 7, 'docker': True, 'radius_rollback_hours': 72}
         path = safe(root, 'etc/mkauth-suite-cleanup.json')
         if path.exists():
             config.update(json.loads(path.read_text()))
         keep, days = int(config['keep_backups']), int(config['temporary_days'])
         if keep < 15 or days < 7:
             raise RuntimeError('Retencao minima: 15 backups e 7 dias')
+        rollback_hours = int(config['radius_rollback_hours'])
+        if rollback_hours < 1:
+            raise RuntimeError('Retencao de rollback deve ser positiva')
         report = {'time': datetime.datetime.now().isoformat(), 'apply': args.apply, 'errors': []}
-        for action in (lambda: rotate_log(root, args.apply, report),
+        for action in (lambda: radius_rollback_retention(root, rollback_hours, args.apply, report),
+                       lambda: rotate_log(root, args.apply, report),
                        lambda: report.update(temporary_scan='Adiada para a rotina diaria; validacao inicial sem varredura completa') if args.installation_check else temporary_files(root, days, args.apply, report),
                        lambda: backup_retention(root, keep, days, args.apply, report),
                        lambda: docker_cleanup(args.apply and root == Path('/'), bool(config['docker']), report)):

@@ -92,7 +92,7 @@ exec /usr/bin/python3 /usr/local/lib/mkauth-suite/cleanup.py --apply >> /var/log
 '''
         put(target(root, FILES[3]), rotate, 0o644)
         if not config.exists():
-            put(config, b'{"keep_backups":15,"temporary_days":7,"docker":true}\n', 0o600)
+            put(config, b'{"keep_backups":15,"temporary_days":7,"docker":true,"radius_rollback_hours":72}\n', 0o600)
         if root == Path('/'):
             if Path('/usr/sbin/logrotate').is_file():
                 subprocess.run(['/usr/sbin/logrotate', '-d', str(target(root, FILES[3]))],
@@ -103,6 +103,8 @@ exec /usr/bin/python3 /usr/local/lib/mkauth-suite/cleanup.py --apply >> /var/log
             (backup/'initial-report.json').write_text(result.stdout)
             if result.returncode:
                 raise RuntimeError('Simulacao falhou; consulte '+str(backup/'initial-report.json'))
+        subprocess.run([sys.executable, str(Path(__file__).with_name('install-php-log-retention.py')),
+                        str(backup/'php-log-retention'), '--root', str(root)], check=True)
         # Activate the schedule only after validation and the non-destructive report.
         put(target(root, FILES[2]), b'30 7 * * * root /usr/local/sbin/mkauth-limpeza-diaria.sh\n', 0o644)
     except Exception:

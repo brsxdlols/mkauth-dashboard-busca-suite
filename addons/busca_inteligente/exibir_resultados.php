@@ -1385,7 +1385,10 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
         $score = $score_base;
         // echo $score.", ";
 
-        $cliente_tempo = (date('Y') - $anoCad) * $ano_fidelizacao;
+        $scoreCurrentYear = (int) date('Y');
+        $scoreRegistrationYear = preg_match('/^[0-9]{4}$/D', (string) $anoCad) ? (int) $anoCad : 0;
+        $cliente_tempo = $scoreRegistrationYear >= 1900 && $scoreRegistrationYear <= $scoreCurrentYear
+            ? ($scoreCurrentYear - $scoreRegistrationYear) * (is_numeric($ano_fidelizacao) ? (float) $ano_fidelizacao : 0) : 0;
 
         /*if ($cliente_tempo > $ano_fidelizacao * 5) {
         $cliente_tempo = $ano_fidelizacao * 5;

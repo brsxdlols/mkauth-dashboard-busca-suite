@@ -1,13 +1,17 @@
         <?php
 
             $string_per = "";
+            $cont_ticket_aberto = $cont_ticket_fechado = 0;
+            $assunto_ticket_aberto_ = $assunto_ticket_fechado_ = $assunto_ticket_saldo_ = array();
+            $tecnico_ticket_aberto_ = $tecnico_ticket_fechado_ = $tecnico_ticket_saldo_ = array();
+            $tot_assunto_ticket_aberto_ = $tot_tecnico_ticket_aberto_ = array();
  
-            if ($_GET['assunto'] == "TODOS" || $_GET['assunto'] == ""){
+            if ((isset($_GET['assunto']) && is_string($_GET['assunto']) ? $_GET['assunto'] : '') == "TODOS" || (isset($_GET['assunto']) && is_string($_GET['assunto']) ? $_GET['assunto'] : '') == ""){
                 $assunto = "%";
             }else{
-                $assunto = $_GET['assunto'];
+                $assunto = (isset($_GET['assunto']) && is_string($_GET['assunto']) ? $_GET['assunto'] : '');
             }
-            //$assunto = $_GET['assunto'] == "TODOS" ? "%" : $_GET['assunto'];
+            //$assunto = (isset($_GET['assunto']) && is_string($_GET['assunto']) ? $_GET['assunto'] : '') == "TODOS" ? "%" : (isset($_GET['assunto']) && is_string($_GET['assunto']) ? $_GET['assunto'] : '');
             
             $query_motivo_chamado = mysqli_query($conn, "SELECT DISTINCT assunto FROM sis_suporte ORDER BY assunto");
             $motivo_chamado["%"] = "TODOS";
@@ -15,10 +19,10 @@
                 $motivo_chamado[$row2['assunto']] = $row2['assunto'];
             }
 
-            if ($_GET['tecnico'] == "TODOS" || $_GET['tecnico'] == ""){
+            if ((isset($_GET['tecnico']) && is_string($_GET['tecnico']) ? $_GET['tecnico'] : '') == "TODOS" || (isset($_GET['tecnico']) && is_string($_GET['tecnico']) ? $_GET['tecnico'] : '') == ""){
                 $tecnico = "%";
             }else{
-                $tecnico = $_GET['tecnico'];
+                $tecnico = (isset($_GET['tecnico']) && is_string($_GET['tecnico']) ? $_GET['tecnico'] : '');
             }
            
             $query_tecnico_chamado = mysqli_query($conn, "SELECT id,nome FROM sis_func ORDER BY nome");
@@ -117,18 +121,18 @@
                     //Tickets por Assunto
                     foreach ($motivo_chamado as $key => $value) {
                         if ($ticket_assunto_[$ano_mes] == $value && $ticket_abertura_[$ano_mes] == "$ano_mes"){
-                            $assunto_ticket_aberto_[$ano_mes][$value] += 1;
+                            $assunto_ticket_aberto_[$ano_mes][$value] = ($assunto_ticket_aberto_[$ano_mes][$value] ?? 0) + 1;
 
-                            $tot_assunto_ticket_aberto_[$value] += 1;
+                            $tot_assunto_ticket_aberto_[$value] = ($tot_assunto_ticket_aberto_[$value] ?? 0) + 1;
                         }
                         if ($ticket_assunto_[$ano_mes] == $value && $ticket_status_[$ano_mes] == "fechado" 
                         && $ticket_fechamento_[$ano_mes] == "$ano_mes"){
-                            $assunto_ticket_fechado_[$ano_mes][$value] += 1;
+                            $assunto_ticket_fechado_[$ano_mes][$value] = ($assunto_ticket_fechado_[$ano_mes][$value] ?? 0) + 1;
                             
                         }
 
                         if ($ticket_assunto_[$ano_mes] == $value){
-                            $assunto_ticket_saldo_[$ano_mes][$value] = $assunto_ticket_aberto_[$ano_mes][$value] - $assunto_ticket_fechado_[$ano_mes][$value];
+                            $assunto_ticket_saldo_[$ano_mes][$value] = ($assunto_ticket_aberto_[$ano_mes][$value] ?? 0) - ($assunto_ticket_fechado_[$ano_mes][$value] ?? 0);
                         }
 
                         if (!isset($assunto_ticket_aberto_[$ano_mes][$value]) && !isset($assunto_ticket_fechado_[$ano_mes][$value])){
@@ -147,18 +151,18 @@
                     foreach ($nome_tecnico as $key => $value) {
                         
                         if ($ticket_tecnico_[$ano_mes] == $key && $ticket_abertura_[$ano_mes] == "$ano_mes"){
-                            $tecnico_ticket_aberto_[$ano_mes][$key] += 1;
+                            $tecnico_ticket_aberto_[$ano_mes][$key] = ($tecnico_ticket_aberto_[$ano_mes][$key] ?? 0) + 1;
 
-                            $tot_tecnico_ticket_aberto_[$value] += 1;
+                            $tot_tecnico_ticket_aberto_[$value] = ($tot_tecnico_ticket_aberto_[$value] ?? 0) + 1;
 
                         }
                         if ($ticket_tecnico_[$ano_mes] == $key && $ticket_status_[$ano_mes] == "fechado"
                         && $ticket_fechamento_[$ano_mes] == "$ano_mes"){
-                            $tecnico_ticket_fechado_[$ano_mes][$key] += 1;
+                            $tecnico_ticket_fechado_[$ano_mes][$key] = ($tecnico_ticket_fechado_[$ano_mes][$key] ?? 0) + 1;
                         }
                         
                         if ($ticket_tecnico_[$ano_mes] == $key){
-                            $tecnico_ticket_saldo_[$ano_mes][$key] = $tecnico_ticket_aberto_[$ano_mes][$key] - $tecnico_ticket_fechado_[$ano_mes][$key];
+                            $tecnico_ticket_saldo_[$ano_mes][$key] = ($tecnico_ticket_aberto_[$ano_mes][$key] ?? 0) - ($tecnico_ticket_fechado_[$ano_mes][$key] ?? 0);
                         }
 
                         if (!isset($tecnico_ticket_aberto_[$ano_mes][$key]) && !isset($tecnico_ticket_fechado_[$ano_mes][$key])){
