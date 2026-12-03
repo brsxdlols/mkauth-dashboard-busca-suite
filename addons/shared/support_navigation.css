@@ -69,3 +69,5 @@
  #offline-report .off-disconnect,#offline-report .off-ticket-history,#offline-report .off-analysis-entry{min-width:0;max-width:100%}
  #offline-report .off-table-scroll:not(:has(.linha_resultados)){display:none}
 }
+
+.suite-support-navigation .suite-nav-print{margin-left:auto;flex:0 0 auto;justify-content:center;min-width:40px;min-height:40px;box-sizing:border-box}

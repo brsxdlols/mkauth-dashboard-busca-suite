@@ -44,11 +44,11 @@ catch(DomainException $e){http_response_code(400);$error=$e->getMessage();}
 catch(Throwable $e){http_response_code(503);$error='Não foi possível consultar o financeiro. Confira a compatibilidade da instalação.';error_log('Client finance report unavailable: '.get_class($e));}
 header('Content-Type: text/html; charset=utf-8');
 ?>
-<!doctype html><html lang="pt-BR" class="has-navbar-fixed-top"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Financeiro de clientes</title>
+<!doctype html><html lang="pt-BR" class="has-navbar-fixed-top"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boletos dos clientes</title>
 <link rel="stylesheet" href="/admin/estilos/mk-auth.css"><link rel="stylesheet" href="/admin/estilos/bi-icons.css"><link rel="stylesheet" href="client_finance.css?v=20261203-1">
 <script src="/admin/scripts/jquery.js"></script><script src="/admin/scripts/mk-auth.js"></script></head><body class="cf-body">
 <?php include('../../topo.php'); ?>
-<div class="cf-report"><header class="cf-heading"><div><small>FINANCEIRO · CONFERÊNCIA</small><h1>Financeiro de clientes</h1></div><a href="index.php">Voltar ao Faturamento</a></header>
+<div class="cf-report"><header class="cf-heading"><div><small>FINANCEIRO · CONFERÊNCIA</small><h1>Boletos dos clientes</h1></div><a href="index.php">Voltar ao Faturamento</a></header>
 <?php include __DIR__.'/nav/tabs.php'; ?>
 <nav class="cf-tabs" aria-label="Tipo de conferência"><?php foreach(array('missing'=>'Mensalidades não lançadas','ending'=>'Títulos / carnês a finalizar','titles'=>'Títulos do período') as $mode=>$label){ ?><a href="<?=cf_escape(cf_url($filters,array('mode'=>$mode)))?>" <?=$filters['mode']===$mode?'class="is-active" aria-current="page"':''?>><?=cf_escape($label)?></a><?php } ?></nav>
 <form class="cf-filters" method="get"><input type="hidden" name="mode" value="<?=cf_escape($filters['mode'])?>">
