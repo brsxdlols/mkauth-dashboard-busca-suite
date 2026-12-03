@@ -101,7 +101,7 @@
         <button type="button" class="ticket-create" data-open-viability style="background:#087f8c"><i class="bi bi-geo-alt" aria-hidden="true"></i> Viabilidade</button>
         <a class="ticket-create" data-open-native-ticket href="../../suporte_ins<?= htmlspecialchars($ext_mk, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener"><i class="bi bi-plus-circle" aria-hidden="true"></i> Abrir chamado</a></div>
     </header>
-    <form action="" method="get" id="form_pesquisa" class="no_print ticket-search">
+    <form action="" method="get" id="form_pesquisa" class="no_print ticket-search"><?php if(($_GET['hoje']??'')==='1'){ ?><input type="hidden" name="hoje" value="1"><p>Agendados para hoje · <a href="chamados_abertos.php">Ver todos</a></p><?php } ?>
 <?php if(is_string($_GET['cliente_login']??null)&&$_GET['cliente_login']!==''){?><input type="hidden" name="cliente_login" value="<?=htmlspecialchars($_GET['cliente_login'],ENT_QUOTES,'UTF-8')?>"><p style="grid-column:1/-1">Chamados do cliente: <strong><?=htmlspecialchars($_GET['cliente_login'],ENT_QUOTES,'UTF-8')?></strong> · <a href="chamados_abertos.php">Ver todos</a></p><?php } ?>
             <label>Pesquisar
                 <input type="search" name="busca" placeholder="Busque por nome ou endereço" value="<?php echo htmlspecialchars(str_replace('%', ' ', $busca), ENT_QUOTES, 'UTF-8'); ?>">
@@ -175,6 +175,7 @@
 
         $ticket_user=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));
         $ticket_scope=mka_attendance_scope($link,$ticket_user);
+        if(($_GET['hoje']??'')==='1')$ticket_scope.=" AND sup.visita>='".date('Y-m-d')." 00:00:00' AND sup.visita<'".date('Y-m-d',strtotime('tomorrow'))." 00:00:00'";
         $busca_sql = mysqli_real_escape_string($link, $busca);
         $assunto_sql = mysqli_real_escape_string($link, $assunto);
         $tecnico_sql = mysqli_real_escape_string($link, $tecnico);
