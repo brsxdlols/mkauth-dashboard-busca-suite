@@ -12,6 +12,7 @@ function mka_support_navigation($db,$manifest,$operator,$active) {
     if(mka_installation_permission($db,$operator,'perm_instalacao'))$items[]=array('installations','instalacoes.php','bi-tools','Instalações');
     $items[]=array('score','score.php','bi-bar-chart-fill','Score');
     $items[]=array('contracts','relcontratos.php','bi-file-earmark-text-fill','Contratos');
+    if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('billing','/admin/addons/graf_faturamento/','bi-cash-stack','Faturamento');
     $items[]=array('settings','cfg.php','bi-gear-fill','Configurações');
     echo '<link rel="stylesheet" href="../shared/support_navigation.css?v=20261026-mobile-2">';
     echo '<nav class="suite-support-navigation no_print mka-suite-content-start" aria-label="Navegação do suporte"><a href="#" aria-label="Voltar" title="Voltar" onclick="window.history.back();return false;"><i class="bi bi-arrow-left-circle-fill" aria-hidden="true"></i><span>Voltar</span></a>';

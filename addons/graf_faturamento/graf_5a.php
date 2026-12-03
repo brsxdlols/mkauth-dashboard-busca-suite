@@ -53,7 +53,7 @@
             }
         </style>
 
-<link rel="stylesheet" href="suite.css?v=20261117-2"><script src="suite.js?v=20261118-1" defer></script>
+<link rel="stylesheet" href="suite.css?v=20261203-1"><script src="suite.js?v=20261118-1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/addon_header_mobile.css?v=20261118-2">
 </head>
 <body class="gf-suite">
@@ -70,7 +70,8 @@
             </li>
             <li><a href="index.php">ANUAL</a></li>
             <li><a href="graf_det.php">DETALHADO</a></li>
-            <li><a href="graf_dia.php">DIÁRIO</a></li>
+            <li><a href="/admin/addons/rel_caixa/">CAIXA</a></li>
+            <li><a href="clientes.php">FINANCEIRO DE CLIENTES</a></li>
             <li><a href="graf_ramal_cli.php">RAMAL 1</a></li>
             <li><a href="graf_ramal.php">RAMAL 2</a></li>
             <li><a href="graf_nome.php">NOME</a></li>

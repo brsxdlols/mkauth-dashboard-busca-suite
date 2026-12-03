@@ -49,3 +49,4 @@ jobs:
           php scripts/test-dashboard-policies.php retention
           php scripts/test-dashboard-policies.php causes
           php scripts/test-dashboard-policies.php dates
+          php scripts/test-client-finance.php
