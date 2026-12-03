@@ -90,7 +90,7 @@
                 }
         </script>
 
-<link rel="stylesheet" href="suite.css?v=20261203-3"><script src="suite.js?v=20261203-3" defer></script>
+<link rel="stylesheet" href="suite.css?v=20261203-3"><script src="suite.js?v=20261203-4" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/addon_header_mobile.css?v=20261118-2">
 </head>
 <body class="gf-suite">
@@ -101,26 +101,7 @@
 
 
 
-    <nav class="breadcrumb has-bullet-separator is-centered" aria-label="breadcrumbs">
-        <ul>
-            <li class="is-active">
-            <a href="#" aria-current="page"> <?php echo $Manifest->{'name'}." - V ".$Manifest->{'version'}; echo " - DIÁRIO";?></a>
-            </li>
-            <li><a href="index.php">ANUAL</a></li>
-            <li><a href="graf_det.php">DETALHADO</a></li>
-            <li><a href="clientes.php">FINANCEIRO DE CLIENTES</a></li>
-            <li><a href="graf_ramal_cli.php">RAMAL 1</a></li>
-            <li><a href="graf_ramal.php">RAMAL 2</a></li>
-            <li><a href="graf_5a.php">GRAF 5 ANOS</a></li>
-            <li><a href="graf_nome.php">NOME</a></li>
-            <li><a href="graf_cidade_cli.php">CIDADE</a></li>
-            <li><a href="graf_bairro_cli.php">BAIRRO</a></li>
-            <li><a href="graf_periodo.php">ULT MESES</a></li>
-            <li>
-                <img src="img/icon_print.png" class="icon" title="Imprimir" onClick="window.print()"></img>
-            </li>
-        </ul>
-    </nav>          
+    <?php include __DIR__.'/nav/tabs.php'; ?>          
 
     <?php include('config.php'); ?>
 

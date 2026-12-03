@@ -41,7 +41,7 @@ header('Content-Type: text/html; charset=utf-8');
 <script src="/admin/scripts/jquery.js"></script><script src="/admin/scripts/mk-auth.js"></script></head><body class="cf-body">
 <?php include('../../topo.php'); ?>
 <div class="cf-report"><header class="cf-heading"><div><small>FINANCEIRO · CONFERÊNCIA</small><h1>Financeiro de clientes</h1></div><a href="index.php">Voltar ao Faturamento</a></header>
-<nav class="cf-navigation" aria-label="Financeiro"><a href="index.php">Faturamento</a><a href="/admin/addons/rel_caixa/">Caixa</a><a href="clientes.php" aria-current="page">Financeiro de clientes</a></nav>
+<?php include __DIR__.'/nav/tabs.php'; ?>
 <nav class="cf-tabs" aria-label="Tipo de conferência"><?php foreach(array('missing'=>'Mensalidades não lançadas','ending'=>'Títulos / carnês a finalizar','titles'=>'Títulos do período') as $mode=>$label){ ?><a href="<?=cf_escape(cf_url($filters,array('mode'=>$mode)))?>" <?=$filters['mode']===$mode?'class="is-active" aria-current="page"':''?>><?=cf_escape($label)?></a><?php } ?></nav>
 <form class="cf-filters" method="get"><input type="hidden" name="mode" value="<?=cf_escape($filters['mode'])?>">
 <label>CLIENTE OU LOGIN<input name="search" placeholder="Pesquisar cliente ou login…" maxlength="200" value="<?=cf_escape($filters['search'])?>"></label>
