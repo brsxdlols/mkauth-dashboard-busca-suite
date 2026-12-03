@@ -111,7 +111,7 @@
                 }
         </script>
 
-<link rel="stylesheet" href="suite.css?v=20261203-5"><script src="suite.js?v=20261203-5" defer></script>
+<link rel="stylesheet" href="suite.css?v=20261203-6"><script src="suite.js?v=20261203-5" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/addon_header_mobile.css?v=20261118-2">
 </head>
 <body class="gf-suite">
@@ -166,18 +166,9 @@
 
 
     <form action="" method="get" class="gf-detail-filters" data-billing-detailed>
-        <table id="form_graf">
-            <tr>
-                <td><b>Data Inicial:</b></td>
-                <td><b>Data Final:</b></td>
-                <td></td>
-            </tr>
-            <tr>
-                <td><input type="date" name="data_inicial" value="<?php echo $data_inicial; ?>"/></td>
-                <td><input type="date" name="data_final" value="<?php echo $data_final; ?>"/></td>
-                <td><input type="submit" name="submit" id="btn_buscar" value="OK" /></td>
-            </tr>
-        </table>
+        <label class="gf-detail-date">Data inicial<input type="date" name="data_inicial" value="<?php echo $data_inicial; ?>" /></label>
+        <label class="gf-detail-date">Data final<input type="date" name="data_final" value="<?php echo $data_final; ?>" /></label>
+        <input type="submit" name="submit" id="btn_buscar" value="Aplicar período" />
     <?php include __DIR__.'/cash_filter.php'; ?>
 </form>
 
