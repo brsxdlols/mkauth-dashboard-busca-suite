@@ -18,4 +18,4 @@ foreach($sectionPositions as $sectionKey=>$placement){
 ?>
 </div>
 
-<script src="/admin/addons/dashboard/section_details.js?v=20261123-1" defer></script>
+<script src="/admin/addons/dashboard/section_details.js?v=20261203-1" defer></script>
