@@ -6,5 +6,8 @@ function align(changed){var first=month(from.value),last=month(to.value);if(firs
  if(last<first||last-first>11){var other=changed===from?to:from;other.value=changed.value;if(feedback)feedback.textContent='Período ajustado para o mês selecionado. Para consultar vários meses, escolha o início e o fim (até 12 meses).';}
  else if(feedback)feedback.textContent='';
 }
+var lastChanged=to;
+from.addEventListener('input',function(){lastChanged=from;});to.addEventListener('input',function(){lastChanged=to;});
+form.addEventListener('submit',function(){align(lastChanged);});
 from.addEventListener('change',function(){align(from);});to.addEventListener('change',function(){align(to);});
 })();

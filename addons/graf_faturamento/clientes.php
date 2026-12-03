@@ -13,7 +13,10 @@ function cf_url($f,$changes=array()){$keys=array('from','to','basis','mode','mat
 function cf_date($value){if(!$value)return '—';$date=DateTimeImmutable::createFromFormat('!Y-m-d',substr($value,0,10));return $date?$date->format('d/m/Y'):'—';}
 $error='';$result=null;
 try{
- $filters=mka_finance_filters($_GET);if($filters['mode']==='ending')$filters['basis']='due';
+ $input=$_GET;
+ // An earlier final month selects that month even without browser scripting.
+ if(isset($input['from'],$input['to'])&&is_string($input['from'])&&is_string($input['to'])&&preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/D',$input['from'])&&preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/D',$input['to'])&&$input['to']<$input['from'])$input['from']=$input['to'];
+ $filters=mka_finance_filters($input);if($filters['mode']==='ending')$filters['basis']='due';
  $export=isset($_GET['export'])&&$_GET['export']==='csv';
  $result=mka_finance_report($conn,$filters,$scope,$export);
  if($export){
@@ -68,4 +71,4 @@ header('Content-Type: text/html; charset=utf-8');
 <td><a href="/admin/addons/busca_inteligente/index.php?<?=cf_escape(http_build_query(array('busca'=>$row['login'])))?>">Abrir cliente</a></td></tr><?php } ?>
 <?php if(!$result['rows']){ ?><tr><td colspan="20">Nenhum registro encontrado com esses filtros.</td></tr><?php } ?></tbody></table></div>
 <nav class="cf-pagination" aria-label="Paginação"><?php if($result['page']>1){ ?><a href="<?=cf_escape(cf_url($filters,array('page'=>$result['page']-1)))?>">← Anterior</a><?php } ?><span>Página <?=$result['page']?> de <?=$result['pages']?> · até 50 registros por página</span><?php if($result['page']<$result['pages']){ ?><a href="<?=cf_escape(cf_url($filters,array('page'=>$result['page']+1)))?>">Próxima →</a><?php } ?></nav><?php } ?></div>
-<?php include('../../baixo.php'); ?><script src="../../menu.js.php"></script><script src="client_finance_period.js?v=20261203-1" defer></script></body></html>
+<?php include('../../baixo.php'); ?><script src="../../menu.js.php"></script><script src="client_finance_period.js?v=20261203-2" defer></script></body></html>
