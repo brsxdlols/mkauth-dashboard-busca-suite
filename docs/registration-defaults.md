@@ -15,3 +15,9 @@ permissão de configuração e acesso a todos os grupos pode habilitar a opção
 A preferência fica em `suite_dashboard_registration_settings`, com operador,
 revisão e data da alteração. O salvamento exige sessão administrativa, CSRF e
 revisão atual. Um trigger homônimo personalizado é preservado e impede ativação.
+
+A mesma tela reúne PGCORTE/PGAVISO, sua aplicação aos clientes existentes e o
+histórico de rollback. Acessos simultâneos permanece uma opção independente,
+somente para novas inclusões e desativada por padrão na instalação. O endereço
+antigo `pg_flags_settings.php` redireciona para essa tela, preservando formulários
+abertos e suas proteções de sessão/CSRF.

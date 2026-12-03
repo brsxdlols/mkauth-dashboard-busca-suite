@@ -331,7 +331,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                         <h1>Configurações do Dashboard</h1>
                         <p>Personalize os indicadores, alertas e recursos exibidos no sistema.</p>
                     </div>
-                    <div class="cfg-performance-actions"><a href="radius_retention_settings.php" class="mka-performance-launch">Retenção do log RADIUS</a><a href="pg_flags_settings.php" class="mka-performance-launch">PGCORTE e PGAVISO</a><a href="registration_settings.php" class="mka-performance-launch">Padrões de novos cadastros</a><a href="#mka-time-settings" class="mka-performance-launch">Horário e NTP</a><a href="../busca_inteligente/performance.php" class="mka-performance-launch" data-mka-performance>Executar an&aacute;lise de desempenho</a><span class="cfg-badge"><i class="fa fa-check-circle"></i> Sistema configurável</span></div>
+                    <div class="cfg-performance-actions"><a href="radius_retention_settings.php" class="mka-performance-launch">Retenção do log RADIUS</a><a href="registration_settings.php" class="mka-performance-launch">Padrões de novos cadastros</a><a href="#mka-time-settings" class="mka-performance-launch">Horário e NTP</a><a href="../busca_inteligente/performance.php" class="mka-performance-launch" data-mka-performance>Executar an&aacute;lise de desempenho</a><span class="cfg-badge"><i class="fa fa-check-circle"></i> Sistema configurável</span></div>
                 </div>
 
                 <section class="cfg-card cfg-topic" id="cfg-topic-layout">
