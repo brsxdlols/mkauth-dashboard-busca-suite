@@ -31,7 +31,12 @@ try{
    fputcsv($out,array_map('mka_finance_csv_value',$line),';');
   }fclose($out);exit;
  }
-}catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$filters=mka_finance_filters(array());}
+}catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$filters=mka_finance_filters(array());
+ // Keep safe submitted values visible; never query an invalid range.
+ foreach(array('from','to') as $key)if(isset($_GET[$key])&&is_string($_GET[$key])&&preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/D',$_GET[$key]))$filters[$key]=$_GET[$key];
+ foreach(array('basis'=>array('due','reference'),'mode'=>array('missing','ending','titles'),'match'=>array('any','all'),'billing'=>array('all','titulo','carne'),'status'=>array('all','open','paid')) as $key=>$allowed)if(isset($_GET[$key])&&is_string($_GET[$key])&&in_array($_GET[$key],$allowed,true))$filters[$key]=$_GET[$key];
+ if(isset($_GET['search'])&&is_string($_GET['search']))$filters['search']=substr($_GET['search'],0,200);
+}
 catch(DomainException $e){http_response_code(400);$error=$e->getMessage();}
 catch(Throwable $e){http_response_code(503);$error='Não foi possível consultar o financeiro. Confira a compatibilidade da instalação.';error_log('Client finance report unavailable: '.get_class($e));}
 header('Content-Type: text/html; charset=utf-8');
@@ -51,6 +56,7 @@ header('Content-Type: text/html; charset=utf-8');
 <?php if($filters['mode']==='missing'){ ?><label>FALTA DE MENSALIDADE<select name="match"><option value="any" <?=$filters['match']==='any'?'selected':''?>>Em algum mês selecionado</option><option value="all" <?=$filters['match']==='all'?'selected':''?>>Em todos os meses selecionados</option></select></label><?php } ?>
 <?php if($filters['mode']==='titles'){ ?><label>SITUAÇÃO<select name="status"><?php foreach(array('all'=>'Todas','open'=>'Em aberto / vencidas','paid'=>'Pagas') as $value=>$label){ ?><option value="<?=$value?>" <?=$filters['status']===$value?'selected':''?>><?=$label?></option><?php } ?></select></label><?php } ?>
 <button type="submit">Pesquisar</button><a class="cf-button" href="clientes.php?mode=<?=cf_escape($filters['mode'])?>">Limpar</a></form>
+<p class="cf-note" id="cf-period-feedback" role="status" aria-live="polite"></p>
 <?php if($error!==''){ ?><p class="cf-error" role="alert"><?=cf_escape($error)?></p><?php } ?>
 <p class="cf-note">Clientes ativos e não isentos, dentro dos seus grupos de acesso. Apenas mensalidades: cobranças avulsas, títulos excluídos e cancelados não entram. Mensalidades pagas contam como lançadas.</p>
 <?php if($filters['mode']==='ending'){ ?><p class="cf-note">A finalizar: o último vencimento lançado está no período selecionado, sem mensalidade posterior. Inclui títulos pagos e em aberto; não significa ausência de pagamento nem encerramento do contrato.</p><?php }elseif($filters['mode']==='missing'){ ?><p class="cf-note"><?php if($filters['basis']==='reference'){ ?>Conferência pela referência gravada no título (ex.: DEZ/2026). Referências vazias ou fora desse formato não comprovam o lançamento no mês.<?php }else{ ?>Conferência pelo mês do vencimento. Um título pago no mês anterior continua contando pelo seu vencimento.<?php } ?> “Cadastro posterior” indica cliente cadastrado depois do mês conferido.</p><?php } ?>
@@ -62,4 +68,4 @@ header('Content-Type: text/html; charset=utf-8');
 <td><a href="/admin/addons/busca_inteligente/index.php?<?=cf_escape(http_build_query(array('busca'=>$row['login'])))?>">Abrir cliente</a></td></tr><?php } ?>
 <?php if(!$result['rows']){ ?><tr><td colspan="20">Nenhum registro encontrado com esses filtros.</td></tr><?php } ?></tbody></table></div>
 <nav class="cf-pagination" aria-label="Paginação"><?php if($result['page']>1){ ?><a href="<?=cf_escape(cf_url($filters,array('page'=>$result['page']-1)))?>">← Anterior</a><?php } ?><span>Página <?=$result['page']?> de <?=$result['pages']?> · até 50 registros por página</span><?php if($result['page']<$result['pages']){ ?><a href="<?=cf_escape(cf_url($filters,array('page'=>$result['page']+1)))?>">Próxima →</a><?php } ?></nav><?php } ?></div>
-<?php include('../../baixo.php'); ?><script src="../../menu.js.php"></script></body></html>
+<?php include('../../baixo.php'); ?><script src="../../menu.js.php"></script><script src="client_finance_period.js?v=20261203-1" defer></script></body></html>
