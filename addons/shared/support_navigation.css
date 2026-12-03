@@ -71,3 +71,8 @@
 }
 
 .suite-support-navigation .suite-nav-print{margin-left:auto;flex:0 0 auto;justify-content:center;min-width:40px;min-height:40px;box-sizing:border-box}
+
+.suite-support-navigation{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.suite-support-navigation .suite-nav-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;min-width:0;gap:8px}
+.suite-support-navigation .suite-nav-print{margin-left:0}
+@media(max-width:600px){.suite-support-navigation{gap:4px}.suite-support-navigation .suite-nav-links{gap:4px}}
