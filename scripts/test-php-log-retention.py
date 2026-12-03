@@ -24,3 +24,17 @@ with tempfile.TemporaryDirectory() as tmp:
     except RuntimeError:pass
     assert (directory/'mk-auth').read_bytes()==before
 print('PASS duplicate migration, idempotency, unrelated security policy and customized policy preservation')
+for failing_phase in ('preflight','validation'):
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp);directory=root/'etc/logrotate.d';directory.mkdir(parents=True)
+        (directory/'mk-auth').write_bytes(old)
+        (directory/'mk-auth.old-active').write_bytes(old)
+        def validator(phase):return (1,'duplicate unrelated policy') if phase==failing_phase else (0,'ok')
+        try:module.install(root,root/'backup',validator);raise AssertionError('Invalid configuration accepted')
+        except module.PolicyPreserved:pass
+        assert (directory/'mk-auth').read_bytes()==old
+        assert (directory/'mk-auth.old-active').read_bytes()==old
+        assert not (root/'etc/cron.d/mkauth-php-logrotate').exists()
+        assert not (root/'usr/local/sbin/mkauth-php-logrotate').exists()
+        assert (root/'backup'/(failing_phase+'.log')).exists()
+print('PASS pre-existing conflicts preserve files; failed post-validation restores all targets')

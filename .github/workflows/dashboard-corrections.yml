@@ -35,6 +35,7 @@ jobs:
           python scripts/test-radius-retention.py
           python scripts/test-cleanup-rollback.py
           python scripts/test-php-log-retention.py
+          python scripts/test-logrotate-overlap.py
           python scripts/test-chrony-sources.py
           python scripts/test-chrony-compatibility.py
           python scripts/test-time-monitor.py

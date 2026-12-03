@@ -33,7 +33,26 @@ def recognized(content):
         return False
     return all(not line.strip() or re.fullmatch(r'(daily|weekly|monthly|missingok|notifempty|compress|nocompress|delaycompress|copytruncate|dateext|nodateext|rotate\s+\d+|(?:maxsize|size|minsize)\s+\d+[kKMGT]?)',line.strip()) for line in match[1].splitlines())
 
-def install(root, backup):
+class PolicyPreserved(RuntimeError):
+    """Expected incompatibility: preserve the existing optional policy."""
+
+
+def validate_global(root, backup, phase, validator=None):
+    if validator is not None:
+        code,output=validator(phase)
+    elif root==Path('/'):
+        if not Path('/usr/sbin/logrotate').is_file():
+            raise PolicyPreserved('logrotate ausente; politica de logs PHP preservada')
+        try:result=subprocess.run(['/usr/sbin/logrotate','-d','/etc/logrotate.conf'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True,timeout=30)
+        except subprocess.TimeoutExpired:raise PolicyPreserved('Validacao do logrotate excedeu 30 segundos; politica preservada')
+        code,output=result.returncode,result.stdout
+    else:return
+    path=backup/(phase+'.log');path.write_text(output);os.chmod(str(path),0o600)
+    if code:raise PolicyPreserved('Validacao global do logrotate falhou; politicas anteriores preservadas. Consulte '+str(path))
+
+
+def install(root, backup, validator=None):
+    backup.mkdir(parents=True,exist_ok=False,mode=0o700)
     directory=root/'etc/logrotate.d'
     destination=directory/'mk-auth'
     candidates=[]
@@ -44,15 +63,15 @@ def install(root, backup):
             content=path.read_text()
             if '/opt/mk-auth/log/*.log' in content:
                 if not recognized(content):
-                    raise RuntimeError('Politica de logs personalizada preservada: '+str(path))
+                    raise PolicyPreserved('Politica de logs personalizada preservada: '+str(path))
                 candidates.append(path)
     if destination.exists() and destination not in candidates:
-        raise RuntimeError('Politica nativa desconhecida; preservada')
+        raise PolicyPreserved('Politica nativa desconhecida; preservada')
     helper=root/'usr/local/sbin/mkauth-php-logrotate'
     cron=root/'etc/cron.d/mkauth-php-logrotate'
     targets=list(dict.fromkeys(candidates+[destination,helper,cron]))
     originals={}
-    backup.mkdir(parents=True,exist_ok=False,mode=0o700)
+    validate_global(root,backup,'preflight',validator)
     for index,path in enumerate(targets):
         if path.is_symlink():
             raise RuntimeError('Destino simbolico recusado')
@@ -76,10 +95,7 @@ def install(root, backup):
             with os.fdopen(fd,'wb') as stream:stream.write(data)
             os.chmod(str(stage),mode)
             os.replace(str(stage),str(path))
-        if root==Path('/'):
-            result=subprocess.run(['/usr/sbin/logrotate','-d','/etc/logrotate.conf'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True,timeout=30)
-            (backup/'validation.log').write_text(result.stdout)
-            if result.returncode:raise RuntimeError('Validacao global de logrotate falhou; configuracao restaurada')
+        validate_global(root,backup,'validation',validator)
     except Exception:
         for path,saved in originals.items():
             if saved:shutil.copy2(str(saved),str(path))
@@ -92,4 +108,7 @@ if __name__=='__main__':
     parser.add_argument('backup')
     parser.add_argument('--root',default='/')
     args=parser.parse_args()
-    install(Path(args.root),Path(args.backup))
+    try:install(Path(args.root),Path(args.backup))
+    except PolicyPreserved as error:
+        print('[aviso] Rotacao PHP nao alterada: '+str(error))
+        (Path(args.backup)/'preserved.json').write_text(json.dumps({'status':'preserved','reason':str(error)}))

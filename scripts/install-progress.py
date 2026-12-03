@@ -24,6 +24,8 @@ def phase(line):
         return match.group(1).strip()
     match = re.match(r'^\[([a-z-]+)\]', line)
     names = {'radius': 'Log RADIUS', 'caixa': 'Caixa', 'cpf': 'CPF/CNPJ',
+             'radius-log': 'Retencao RADIUS', 'logs': 'Politicas de logs',
+             'pg-flags': 'PGCORTE e PGAVISO', 'cadastros-site': 'Cadastros pelo site',
              'reconcile': 'Reconciliador online/offline',
              'desconexao': 'Horario das desconexoes', 'sessoes': 'Sessoes administrativas', 'checagem': 'Conferencia online/offline',
              'visitas': 'Visitas', 'atendimentos': 'Atendimentos', 'offline': 'Relatorio offline',
