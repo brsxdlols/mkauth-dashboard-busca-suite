@@ -54,11 +54,17 @@ arquivos de rollback do reconciliador é configurável, sem excluir accounting.
 
 ## PGCORTE e PGAVISO
 
-Opção própria do Dashboard, independente do MySQL Guardian, inicialmente
-**desativada**. Ao habilitar, triggers próprios mantêm ambos como `sim` no servidor
-em novos cadastros e edições. A interface acompanha a escolha, mas não é a
+Opção própria do Dashboard, independente do MySQL Guardian. Nas instalações
+novas, a manutenção automática vem **ativada**; atualizações preservam a escolha
+já salva. Triggers próprios mantêm ambos como `sim` no servidor em novos
+cadastros e edições somente quando a opção nativa `pgcorte` não está como `nao`
+(não exibir). Configuração ausente ou duplicada suspende a política. O Dashboard
+não muda o método de bloqueio nativo nem cria controles ausentes no formulário. A interface acompanha a escolha, mas não é a
 proteção definitiva. Aplicação aos existentes exige confirmação da quantidade e
-preserva os dois valores anteriores em lote para rollback. Outros campos não
+preserva os dois valores anteriores em lote para rollback. A aplicação em lote
+também é recusada quando o bloqueio nativo está como não exibir. A migração
+reconhece apenas os triggers anteriores exatos deste módulo, guarda suas
+definições e preserva triggers personalizados. Outros campos não
 são atualizados. O rollback preserva clientes alterados posteriormente e exige
 que a manutenção automática esteja desativada.
 

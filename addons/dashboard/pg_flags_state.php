@@ -7,5 +7,6 @@ if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
 try{
  $row=$conn->query('SELECT enabled FROM suite_dashboard_pg_settings WHERE id=1')->fetch_assoc();
  if(!$row)throw new RuntimeException('Missing Dashboard policy');
- echo json_encode(array('enabled'=>(bool)$row['enabled']));
+ $native=mka_dashboard_pg_native_state($conn);
+ echo json_encode(array('enabled'=>(bool)$row['enabled']&&$native['applicable']));
 }catch(Throwable $error){http_response_code(503);echo json_encode(array('error'=>'Configuração indisponível.'));}

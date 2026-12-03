@@ -49,6 +49,7 @@ if (isset($_SESSION['MM_Usuario'])) {
 <script src="/admin/addons/shared/connection_settings.js?v=20261029-9" defer></script>
 <script src="/admin/addons/shared/live_client_states.js?v=20261029-1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/addon_header_mobile.css?v=20261118-2">
+<link rel="stylesheet" href="/admin/addons/shared/search_header.css?v=20261203-1">
 </head>
 
 <script src="/admin/addons/shared/client_action_status.js?v=20261029-4" defer></script>

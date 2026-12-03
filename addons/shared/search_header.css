@@ -1,0 +1,4 @@
+/* Search alone: align provider text and logo with the native header spacing.
+   The native desktop rule already uses 1rem; mobile must use the same inset.
+   Keep the Dashboard and native administration pages outside this selector. */
+html[data-mka-addon="busca"] #systopo > :is(.level-left,.level-item){padding-top:1rem}

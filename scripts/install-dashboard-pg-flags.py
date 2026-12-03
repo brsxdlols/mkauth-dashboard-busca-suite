@@ -5,7 +5,7 @@ import argparse,json,os,re,shutil,subprocess
 
 START=b'/* MKA-DASHBOARD-PG-FLAGS-START */'
 END=b'/* MKA-DASHBOARD-PG-FLAGS-END */'
-BLOCK=START+b"\n;(function(){if(!/\\/cliente_(alt|ins)\\.(hhvm|php)$/.test(location.pathname))return;var s=document.createElement('script');s.src='/admin/addons/dashboard/pg_flags_form.js?v=20261202-1';document.head.appendChild(s);})();\n"+END+b'\n'
+BLOCK=START+b"\n;(function(){if(!/\\/cliente_(alt|ins)\\.(hhvm|php)$/.test(location.pathname))return;var s=document.createElement('script');s.src='/admin/addons/dashboard/pg_flags_form.js?v=20261203-1';document.head.appendChild(s);})();\n"+END+b'\n'
 def patch_loader(raw):
     return re.sub(re.escape(START)+b'.*?'+re.escape(END)+b'\r?\n?',b'',raw,flags=re.S).rstrip(b'\r\n')+b'\n'+BLOCK
 def install(admin,backup):
