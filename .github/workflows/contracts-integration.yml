@@ -20,4 +20,5 @@ jobs:
       - run: sh -n scripts/install-contract-addon.sh && bash -n install.sh
       - run: python scripts/test-contract-addon-install.py
       - run: python scripts/test-performance-apparmor.py
+      - run: php scripts/test-contract-engine.php addons/shared/native_contract_engine.php
       - run: php scripts/test-native-contract.php addons/shared/native_contract_renderer.php
