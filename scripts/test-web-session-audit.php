@@ -7,7 +7,7 @@ class MKAC_SESSAO{static function unserialize($raw){return unserialize($raw,arra
 function audit_check($condition,$message){if(!$condition)throw new RuntimeException($message);}
 function audit_refused($call){try{$call();}catch(Throwable $e){return;}throw new RuntimeException('Unsafe action accepted.');}
 if(getenv('MK_TEST_DB_PASSWORD')){putenv('MYSQL_PASS='.getenv('MK_TEST_DB_PASSWORD'));putenv('MYSQL_DB=mysql');}
-$db=mka_installer_database_connect();$db->set_charset('utf8mb4');$schema='suite_session_test_'.bin2hex(random_bytes(6));
+$db=mka_installer_database_connect();$originalSchema=$db->query('SELECT DATABASE()')->fetch_row()[0];$db->set_charset('utf8mb4');$schema='suite_session_test_'.bin2hex(random_bytes(6));
 if(!preg_match('/^suite_session_test_[a-f0-9]{12}$/D',$schema))exit(1);
 $directory=sys_get_temp_dir().'/'.$schema;mkdir($directory,0700);
 try{
@@ -25,6 +25,6 @@ try{
  audit_check(is_file($directory.'/'.$file),'Logging failure must preserve session');$db->query('RENAME TABLE audit_unavailable TO sis_ativ');
  echo "PASS mandatory reason, isolated termination, native system/user history, Unicode, and fail-closed audit\n";
 }finally{
- $db->select_db('mkradius');$db->query('DROP DATABASE IF EXISTS `'.$schema.'`');
+ $db->select_db($originalSchema);$db->query('DROP DATABASE IF EXISTS `'.$schema.'`');
  foreach(glob($directory.'/*') as $file)unlink($file);rmdir($directory);
 }
