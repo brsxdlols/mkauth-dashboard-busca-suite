@@ -1,0 +1,30 @@
+<?php
+require __DIR__.'/../shared/notification_bootstrap.php';
+require_once __DIR__.'/../shared/installations.php';
+require_once __DIR__.'/../shared/support_attendance.php';
+header('Content-Type: text/html; charset=UTF-8');
+header('Cache-Control: no-store, private');
+if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'){http_response_code(405);exit('Somente consulta.');}
+$operator=(string)($_SESSION['MKA_Usuario']??$_SESSION['MM_Usuario']??'');
+if(!mka_installation_permission($conn,$operator,'perm_clientes')&&!mka_installation_permission($conn,$operator,'perm_clifin')){http_response_code(403);exit('Sem permissão para consultar o cadastro.');}
+$uuid=$_GET['uuid']??'';
+if(!is_string($uuid)||!preg_match('/^[A-Za-z0-9-]{16,64}$/D',$uuid)){http_response_code(422);exit('Cliente inválido.');}
+$canPrice=mka_installation_permission($conn,$operator,'perm_clifin')||mka_installation_permission($conn,$operator,'perm_planos');
+session_write_close();
+$conn->set_charset('utf8mb4');
+$scope=mka_attendance_scope($conn,$operator);
+$q=$conn->prepare("SELECT c.plano,c.desconto,c.acrescimo FROM sis_cliente c WHERE c.uuid_cliente=? AND ($scope) LIMIT 1");
+$q->bind_param('s',$uuid);$q->execute();$client=$q->get_result()->fetch_assoc();$q->close();
+if(!$client){http_response_code(404);exit('Cliente não encontrado nos grupos permitidos.');}
+$q=$conn->prepare('SELECT * FROM sis_plano WHERE nome=? LIMIT 1');$q->bind_param('s',$client['plano']);$q->execute();$plan=$q->get_result()->fetch_assoc();$q->close();
+if(!$plan){http_response_code(404);exit('Plano não encontrado no cadastro de planos.');}
+function planEscape($text){return htmlspecialchars((string)$text,ENT_QUOTES,'UTF-8');}
+function planMoney($value){$value=trim((string)$value);if(strpos($value,',')!==false)$value=str_replace(',','.',str_replace('.','',$value));return 'R$ '.number_format((float)$value,2,',','.');}
+$fields=array('veldown'=>'Velocidade de download','velup'=>'Velocidade de upload','gardown'=>'Garantia de download','garup'=>'Garantia de upload','burst'=>'Burst','maxdown'=>'Download máximo (burst)','maxup'=>'Upload máximo (burst)','desadown'=>'Limite de download (burst)','desaup'=>'Limite de upload (burst)','tempodown'=>'Tempo de download (burst)','tempoup'=>'Tempo de upload (burst)','prioridade'=>'Prioridade','pool'=>'Pool de endereços','tipo'=>'Tipo','tecnologia'=>'Tecnologia','ipv6a'=>'IPv6 — configuração A','ipv6b'=>'IPv6 — configuração B');
+?>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurações do plano</title><style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#f5f8fc;color:#23415b;font:14px/1.5 system-ui}h1{font-size:21px;margin:0 0 16px}.price,.description{padding:15px 18px;background:white;border:1px solid #d8e4f2;border-radius:10px;margin-bottom:15px}.price strong{display:block;color:#1268db;font-size:26px}.price p{margin:5px 0;color:#61758a}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{padding:12px 15px;border:1px solid #d8e4f2;background:#fff;border-radius:9px;overflow-wrap:anywhere}.field span{display:block;color:#64748b;font-size:12px}.field strong{display:block;margin-top:4px}.foot{font-size:12px;color:#64748b}@media(max-width:500px){body{padding:12px}.grid{grid-template-columns:1fr}}
+</style></head><body><h1><?=planEscape($plan['nome'])?></h1>
+<?php if($canPrice){?><section class="price"><span>Valor cadastrado do plano</span><strong><?=planEscape(planMoney($plan['valor']))?></strong><p>Desconto no cadastro do cliente: <?=planEscape(planMoney($client['desconto']))?> · Acréscimo: <?=planEscape(planMoney($client['acrescimo']))?></p><p>As faturas podem incluir serviços, produtos e outros ajustes.</p></section><?php } ?>
+<?php if(trim((string)($plan['descricao']??''))!==''){?><section class="description"><b>Descrição</b><div><?=nl2br(planEscape(strip_tags($plan['descricao'])))?></div></section><?php } ?>
+<div class="grid"><?php foreach($fields as$key=>$label){if(!array_key_exists($key,$plan)||trim((string)$plan[$key])==='')continue;?><div class="field"><span><?=planEscape($label)?></span><strong><?=planEscape($plan[$key])?></strong></div><?php } ?></div><p class="foot">Configurações do plano vinculado ao cliente, conforme cadastradas no MK-AUTH. Somente consulta.</p></body></html>
