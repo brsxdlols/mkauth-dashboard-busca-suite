@@ -19,3 +19,17 @@ O diagnóstico funciona em HTTP sem depender de `crypto.randomUUID`. Em instala�
 O instalador agora identifica se o Apache encaminha `/admin/addons` para `php-admin` ou `php-central` e adiciona aos perfis necessários um include local restrito aos arquivos privados `.json`, `.runs` e ao lock do diagnóstico. Valida os perfis antes da recarga e mantém as restrições de rede e execução existentes. Não desativa o AppArmor. A API também verifica o resultado da gravação antes de confirmar o plano.
 
 Esse comportamento foi reproduzido e corrigido no Solamigo, com AppArmor ativo e addons atendidos por `php-central`. A análise autenticada em HTTP concluiu, confirmada pelo operador. Os testes `scripts/test-performance-apparmor.py` e `scripts/test-performance-http.js` verificam o roteamento, a preservação das regras de segurança e a independência de APIs JavaScript exclusivas de contextos seguros.
+
+
+### Native notification session lock
+
+The installer validates the native `avisobot.hhvm` loader and authentication shape,
+preserves an immutable original and wraps only compatible versions. The session
+is written and unlocked immediately after native authentication, before indicators
+and notifications are emitted. The known remaining user-session lookup is read-only.
+Unknown session usage or mutations preserve the original endpoint.
+
+This removes contention between the notification refresh and clicks using the same
+administrative session. It does not increase VM CPU capacity or eliminate hypervisor
+CPU steal and simultaneous background jobs. The concurrency fixture uses isolated
+session files and never consumes actual administrative notifications.

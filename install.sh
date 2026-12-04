@@ -475,6 +475,7 @@ chmod 0700 /opt/mk-auth/scripts/mkauth-search-performance.py
 printf '[suite-progress] 15/20\n'
 echo "[desempenho] Validando e otimizando consultas Online/Offline automaticamente"
 if command -v php >/dev/null 2>&1; then
+  php "${SCRIPT_DIR}/scripts/optimize-native-notifications.php" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}" || echo "[aviso] Avisos nativos preservados; liberacao antecipada da sessao nao aplicada."
   php "${SCRIPT_DIR}/scripts/optimize-native-activity-install.php" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}" || echo '[aviso] Atividades nativas preservadas; consulte native-activity-performance.json no backup.'
   php "${SCRIPT_DIR}/scripts/optimize-search-install.php" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}" || echo '[aviso] Otimizacao nao concluida; consulte o relatorio de desempenho no backup.'
 else
