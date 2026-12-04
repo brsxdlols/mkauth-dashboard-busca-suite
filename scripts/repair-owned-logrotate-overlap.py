@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remove only verified legacy overlaps from mkauth-controle, retaining native policies."""
 from pathlib import Path
-import argparse,fnmatch,json,os,re,subprocess
+import argparse,fnmatch,json,os,re,subprocess,shutil
 NATIVE=('apache2','freeradius','rsyslog','check_backup_freeradius','mkauth-suite-cleanup')
 DIRECTIVES={'daily','rotate 7','missingok','notifempty','compress','delaycompress','copytruncate'}
 class Preserved(RuntimeError):pass
@@ -40,7 +40,7 @@ def native_paths(directory):
             if '{' in line:inside=True
     return paths
 
-def repair(root,backup,validator=None):
+def repair_legacy(root,backup,validator=None):
     backup.mkdir(parents=True,exist_ok=False,mode=0o700)
     directory=root/'etc/logrotate.d';target=directory/'mkauth-controle'
     if not target.exists():return {'status':'absent','removed_paths':[]}
@@ -77,6 +77,40 @@ def repair(root,backup,validator=None):
         raise
     report={'status':'repaired','removed_paths':removed,'native_policies_unchanged':True}
     (backup/'result.json').write_text(json.dumps(report,indent=2));return report
+
+def repair(root,backup,validator=None):
+    backup.mkdir(parents=True,exist_ok=False,mode=0o700)
+    directory=root/'etc/logrotate.d';moved=[]
+    target=directory/'mkauth-controle'
+    original=target.read_bytes() if target.is_file() and not target.is_symlink() else None
+    attrs=target.stat() if original is not None else None
+    try:
+        for name in NATIVE:
+            canonical=directory/name
+            if canonical.is_symlink() or not canonical.is_file():continue
+            for candidate in directory.glob(name+'.bak-*'):
+                if not re.fullmatch(re.escape(name)+r'\.bak-\d{8}-\d{6}',candidate.name):continue
+                if candidate.is_symlink() or not candidate.is_file():continue
+                if candidate.read_bytes()!=canonical.read_bytes():continue
+                saved=backup/candidate.name
+                shutil.move(str(candidate),str(saved));moved.append((candidate,saved))
+        report=repair_legacy(root,backup/'legacy',validator)
+        if moved:
+            if validator is not None:code,output=validator()
+            elif root==Path('/'):
+                check=subprocess.run(['/usr/sbin/logrotate','-d','/etc/logrotate.conf'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,universal_newlines=True,timeout=30);code,output=check.returncode,check.stdout
+            else:code,output=0,''
+            (backup/'validation.log').write_text(output)
+            if code:raise Preserved('Validacao global falhou; regras e copias restauradas')
+            report['status']='repaired'
+        report['inactive_identical_backups']=[p.name for p,s in moved]
+        (backup/'result.json').write_text(json.dumps(report,indent=2));return report
+    except Exception:
+        if original is not None:
+            target.write_bytes(original);os.chmod(str(target),attrs.st_mode&0o777)
+            if hasattr(os,'chown'):os.chown(str(target),attrs.st_uid,attrs.st_gid)
+        for candidate,saved in reversed(moved):shutil.move(str(saved),str(candidate))
+        raise
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('backup',type=Path);parser.add_argument('--root',type=Path,default=Path('/'));args=parser.parse_args()

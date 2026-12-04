@@ -50,16 +50,17 @@ try {
     $db->query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     $db->query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
     $query="SELECT * FROM vtab_ativ WHERE tipo <> 'central' ORDER BY data DESC LIMIT 0,90";
-    $hashes=array();
+    $measurements=array();
     foreach(array('before'=>$query,'candidate'=>mka_activity_recent_sql($query)) as $phase=>$sql) {
         $start=microtime(true);$result=$db->query(preg_replace('/^SELECT /','SELECT SQL_NO_CACHE ',$sql,1));
         if (!$result) throw new RuntimeException('Activity equivalence measurement failed.');
         $rows=$result->fetch_all(MYSQLI_ASSOC);
-        $hashes[$phase]=hash('sha256',serialize($rows));
+        $measurements[$phase]=$rows;
         $report[$phase.'_ms']=(int)round((microtime(true)-$start)*1000);
     }
     $db->rollback();
-    if ($hashes['before']!==$hashes['candidate']) throw new RuntimeException('Native activity results differ; original preserved.');
+    if (!mka_activity_results_equivalent($measurements['before'],$measurements['candidate'])) throw new RuntimeException('Native activity results differ; original preserved.');
+    $report['equivalence']='identical complete rows and timestamp order; equal-time permutations allowed';
     if (($argv[3]??'')==='--dry-run') {$report['status']='validated';}
     elseif ($original!==$target) {$report['status']='already_applied';}
     else {

@@ -28,3 +28,16 @@ for valid in (True,False):
         except module.Preserved:pass
         assert target.read_bytes()==original
 print('PASS recognized overlaps, native scripts preserved, idempotence, exact rollback and custom policy refusal')
+
+for valid in (True,False):
+ with tempfile.TemporaryDirectory() as tmp:
+  root=Path(tmp);d=root/'etc/logrotate.d';d.mkdir(parents=True)
+  canonical=d/'check_backup_freeradius';canonical.write_text('/var/log/backup.log { daily }')
+  duplicate=d/(canonical.name+'.bak-20260815-085513');duplicate.write_bytes(canonical.read_bytes())
+  custom=d/(canonical.name+'.bak-20260815-085514');custom.write_text('custom policy')
+  try:
+   result=module.repair(root,root/'backup',lambda:(0,'ok') if valid else (1,'conflict'))
+   assert valid and not duplicate.exists() and result['inactive_identical_backups']==[duplicate.name]
+  except module.Preserved:assert not valid and duplicate.read_bytes()==canonical.read_bytes()
+  assert custom.read_text()=='custom policy' and canonical.read_text()=='/var/log/backup.log { daily }'
+print('PASS identical timestamp backups quarantined, custom copies preserved, global failure rollback')

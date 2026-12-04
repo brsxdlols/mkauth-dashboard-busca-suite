@@ -45,6 +45,7 @@ jobs:
           python scripts/test-installation-delete-guard.py
           python scripts/test-performance-apparmor.py
           python scripts/test-unblock-cron.py
+          python scripts/test-session-reason-guard.py
       - name: Dashboard behavior
         run: |
           node scripts/test-dashboard-pg-form.cjs
@@ -58,3 +59,6 @@ jobs:
           php scripts/test-billing-navigation.php
           php scripts/test-installation-delete.php
           php scripts/test-native-web-sessions.php
+          php scripts/test-web-session-management.php
+          php scripts/test-web-session-audit.php
+          MYSQL_PASS="$MK_TEST_DB_PASSWORD" MYSQL_DB=mysql php scripts/test-native-activity-performance.php

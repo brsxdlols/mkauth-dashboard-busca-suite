@@ -1,4 +1,14 @@
 <?php
+function mka_activity_results_equivalent($before,$candidate)
+{
+    // Native ORDER BY data has no tie-breaker. Accept only a permutation of
+    // the exact same complete rows within equal timestamps, never a different
+    // boundary row, missing duplicate, changed value or timestamp ordering.
+    if(array_column($before,'data')!==array_column($candidate,'data'))return false;
+    $left=array_map('serialize',$before);$right=array_map('serialize',$candidate);
+    sort($left,SORT_STRING);sort($right,SORT_STRING);
+    return $left===$right;
+}
 // Optimize only the native read-only activity feed. Authentication remains native.
 function mka_activity_recent_sql($sql)
 {

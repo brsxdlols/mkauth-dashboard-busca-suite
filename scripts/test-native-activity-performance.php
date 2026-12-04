@@ -2,6 +2,11 @@
 if(PHP_SAPI!=='cli')exit(1);
 require __DIR__.'/../addons/shared/native_activity_performance.php';
 function activity_assert($value,$message){if(!$value)throw new RuntimeException($message);}
+$one=array('id'=>'1','data'=>'2026-12-03 10:00:00','registro'=>'first');$two=array('id'=>'2','data'=>$one['data'],'registro'=>'second');
+activity_assert(mka_activity_results_equivalent(array($one,$two),array($two,$one)),'Equal-time permutation refused');
+$changed=$two;$changed['registro']='changed';activity_assert(!mka_activity_results_equivalent(array($one,$two),array($one,$changed)),'Changed row accepted');
+activity_assert(!mka_activity_results_equivalent(array($one,$two),array($one,$one)),'Changed multiplicity accepted');
+$later=$two;$later['data']='2026-12-03 11:00:00';activity_assert(!mka_activity_results_equivalent(array($later,$one),array($one,$later)),'Timestamp order changed');
 $body="include('configure.php');include('conexao.php');include('sessao_admin.hhvm');\$nativeSql=\"SELECT *\nFROM vtab_ativ\nWHERE tipo <> 'central'\nORDER BY data DESC\nLIMIT 0,90\";\$nativeResult=\$queryFunction(\$nativeConnection,\$nativeSql);echo 'native rendering';";
 $patched=mka_activity_patch_body($body);
 activity_assert(strpos($patched,"include('sessao_admin.hhvm');")<strpos($patched,'session_write_close()'),'Native authentication must finish before releasing the session.');

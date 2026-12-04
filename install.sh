@@ -502,6 +502,7 @@ fi
 
 php "${SCRIPT_DIR}/scripts/install-invoice-notes.php"
 python3 "${SCRIPT_DIR}/scripts/install-native-web-sessions.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/native-web-sessions" || echo '[aviso] Lista nativa de sessoes preservada; consulte o backup de compatibilidade.'
+python3 "${SCRIPT_DIR}/scripts/install-session-reason-guard.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/session-reason-guard"
 
 printf '[suite-progress] 18/20\n'
 

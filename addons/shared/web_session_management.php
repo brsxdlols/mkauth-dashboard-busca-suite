@@ -1,6 +1,6 @@
 <?php
 // Session identifiers stay on the server; the browser receives expiring action tokens.
-function mka_web_session_remove_file($directory,$filename,$owner,$actor,$canManage,$currentFile) {
+function mka_web_session_remove_file($directory,$filename,$owner,$actor,$canManage,$currentFile,$beforeRemove=null) {
     if(ini_get('session.save_handler')!=='files')throw new RuntimeException('Armazenamento de sessões incompatível; ação preservada.');
     if($filename===$currentFile)throw new RuntimeException('Esta é a sessão atual. Use Sair para encerrá-la.');
     if($actor!==$owner&&!$canManage)throw new RuntimeException('Sem permissão para deslogar outro usuário.');
@@ -15,6 +15,7 @@ function mka_web_session_remove_file($directory,$filename,$owner,$actor,$canMana
         $raw=stream_get_contents($file);$decoder=is_callable(array('MKAC_SESSAO','unzerialize'))?'unzerialize':'unserialize';
         $data=@call_user_func(array('MKAC_SESSAO',$decoder),$raw);
         if(!is_array($data)||empty($data['MKA_Logado'])||(string)($data['MKA_Usuario']??'')!==$owner)throw new RuntimeException('Sessão alterada; atualize a lista.');
+        if($beforeRemove!==null)$beforeRemove();
         if(!@unlink($path))throw new RuntimeException('O servidor não permitiu encerrar essa sessão.');
     } finally {flock($file,LOCK_UN);fclose($file);}
 }
