@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Install an isolated monitor from the latest verified Toolkit release, without enabling the full map."""
-import hashlib, importlib.util, json, os, pathlib, re, shutil, subprocess, sys, tarfile, time, urllib.request
+import hashlib, importlib.util, json, os, pathlib, re, shutil, subprocess, sys, tarfile, time, urllib.request, urllib.parse
 REPOSITORY='brsxdlols/mkauth-toolkit'
 
 def isolate_runtime_paths(text):
@@ -41,6 +41,29 @@ def release_assets(release):
         url=assets.get(key,'')
         if not url.startswith('https://github.com/'+REPOSITORY+'/releases/download/'+tag+'/'):raise ValueError('Pacote ou SHA-256 ausente na release.')
     return tag,assets[name],assets[name+'.sha256']
+
+def latest_release(metadata):
+    # GitHub's public release redirect does not consume the REST API quota.
+    url='https://github.com/'+REPOSITORY+'/releases/latest'
+    resolved=None
+    for attempt in range(3):
+        try:
+            request=urllib.request.Request(url,headers={'User-Agent':'MKAuth-Suite-Monitor','Accept':'text/html'})
+            with urllib.request.urlopen(request,timeout=45) as response:resolved=response.geturl()
+            break
+        except Exception:
+            if attempt==2:raise
+            time.sleep(1)
+    parsed=urllib.parse.urlsplit(resolved)
+    prefix='/'+REPOSITORY+'/releases/tag/'
+    if parsed.scheme!='https' or parsed.netloc!='github.com' or not parsed.path.startswith(prefix) or parsed.query or parsed.fragment:
+        raise ValueError('Destino da ultima release invalido.')
+    tag=parsed.path[len(prefix):]
+    if not re.fullmatch(r'v?[0-9]+(?:\.[0-9]+){2}',tag):raise ValueError('Release tag invalida.')
+    name='mkauth-geocodificacao-'+tag.lstrip('v')+'.tar.gz'
+    release={'tag_name':tag,'source':'public-release-redirect','assets':[{'name':asset,'browser_download_url':'https://github.com/'+REPOSITORY+'/releases/download/'+tag+'/'+asset} for asset in (name,name+'.sha256')]}
+    metadata.write_text(json.dumps(release),encoding='utf-8')
+    return release_assets(release)
 
 def extract_package(archive,destination):
     destination.mkdir(parents=True,exist_ok=True)
@@ -115,8 +138,8 @@ def repair_geocode_loader(admin,backup):
 
 def main():
     admin=pathlib.Path(sys.argv[1]);backup=pathlib.Path(sys.argv[2]);backup.mkdir(parents=True,exist_ok=True);os.chmod(backup,0o700)
-    metadata=backup/'release.json';download('https://api.github.com/repos/'+REPOSITORY+'/releases/latest',metadata)
-    tag,url,digest_url=release_assets(json.loads(metadata.read_text(encoding='utf-8')))
+    metadata=backup/'release.json'
+    tag,url,digest_url=latest_release(metadata)
     archive=backup/'toolkit.tar.gz';digest=backup/'toolkit.sha256';download(url,archive);download(digest_url,digest)
     expected=digest.read_text().split()[0];actual=hashlib.sha256(archive.read_bytes()).hexdigest()
     if not re.fullmatch('[0-9a-fA-F]{64}',expected) or expected.lower()!=actual:raise ValueError('SHA-256 invalido; instalacao cancelada.')

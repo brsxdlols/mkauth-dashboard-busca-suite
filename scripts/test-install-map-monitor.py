@@ -3,13 +3,27 @@ from unittest import mock
 root=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('installer',root/'scripts/install-map-monitor.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class MonitorInstallTests(unittest.TestCase):
- def setUp(self):self.tmp=tempfile.TemporaryDirectory(dir=root.parent/'work');self.path=pathlib.Path(self.tmp.name)
+ def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.path=pathlib.Path(self.tmp.name)
  def tearDown(self):self.tmp.cleanup()
  def test_release_pair(self):
   base='https://github.com/brsxdlols/mkauth-toolkit/releases/download/v2.14.29/';name='mkauth-geocodificacao-2.14.29.tar.gz'
   release={'tag_name':'v2.14.29','assets':[{'name':n,'browser_download_url':base+n} for n in [name,name+'.sha256']]}
   self.assertEqual(m.release_assets(release)[0],'v2.14.29');release['assets'][0]['browser_download_url']='https://other.test/x'
   with self.assertRaises(ValueError):m.release_assets(release)
+ def test_latest_release_avoids_api_quota(self):
+  response=mock.MagicMock();response.__enter__.return_value=response;response.geturl.return_value='https://github.com/'+m.REPOSITORY+'/releases/tag/v2.14.59'
+  def open_public(request,timeout):
+   self.assertFalse(request.full_url.startswith('https://api.github.com/'))
+   self.assertEqual(request.full_url,'https://github.com/'+m.REPOSITORY+'/releases/latest')
+   return response
+  with mock.patch.object(m.urllib.request,'urlopen',side_effect=open_public):
+   tag,archive,digest=m.latest_release(self.path/'release.json')
+  self.assertEqual(tag,'v2.14.59');self.assertTrue(archive.endswith('/v2.14.59/mkauth-geocodificacao-2.14.59.tar.gz'));self.assertEqual(digest,archive+'.sha256')
+ def test_latest_release_rejects_untrusted_redirect(self):
+  for url in ['https://other.test/releases/tag/v1.2.3','https://github.com/other/repo/releases/tag/v1.2.3','https://github.com/'+m.REPOSITORY+'/releases/tag/main','https://github.com/'+m.REPOSITORY+'/releases/tag/v1.2.3?x=1']:
+   response=mock.MagicMock();response.__enter__.return_value=response;response.geturl.return_value=url
+   with mock.patch.object(m.urllib.request,'urlopen',return_value=response):
+    with self.assertRaises(ValueError):m.latest_release(self.path/'bad.json')
  def test_reject_archive_escape(self):
   archive=self.path/'bad.tgz'
   with tarfile.open(archive,'w:gz') as t:
@@ -33,7 +47,7 @@ class MonitorInstallTests(unittest.TestCase):
    file=source/name;file.parent.mkdir(exist_ok=True);file.write_text('<?php\n// base')
   admin=self.path/'admin';addon=admin/'addons/mapa-clientes';addon.mkdir(parents=True);(addon/'maps.hhvm').write_text('existing full map');(addon/'config.hhvm').write_text('local database config')
   backup=self.path/'backup';backup.mkdir()
-  patcher=mock.Mock();patcher.patch.side_effect=lambda s:s
+  patcher=mock.Mock();patcher.patch.side_effect=lambda s:s;patcher.patch_monitor_selected.side_effect=lambda s:s;patcher.patch_monitor_api.side_effect=lambda s:s
   with mock.patch.object(m.subprocess,'run'):m.install_runtime(source,admin,backup,patcher)
   self.assertFalse((addon/'index.hhvm').exists());self.assertFalse((addon/'index.php').exists());self.assertEqual((addon/'maps.hhvm').read_text(),'existing full map')
   self.assertEqual((addon/'monitor/runtime/config.hhvm').read_text(),'local database config')

@@ -41,6 +41,7 @@ jobs:
           python scripts/test-time-monitor.py
           python scripts/test-time-install.py
           python scripts/test-routeros-api-diagnostics.py
+          python scripts/test-install-map-monitor.py
       - name: Dashboard behavior
         run: |
           node scripts/test-dashboard-pg-form.cjs
