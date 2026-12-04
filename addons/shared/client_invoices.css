@@ -120,3 +120,19 @@
 .client-invoices-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
 .client-invoices-actions .invoice-create-button{margin-right:auto;background:#eaf2ff;border-color:#a6c4ef;color:#194f9a;padding:9px 14px;font:600 15px/1.5 system-ui}
 .client-invoices-actions .invoice-create-button[hidden]{display:none}
+
+/* Financial notes: read first, then choose an explicit action. */
+.is-financial-note .financial-protection-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1px solid #dbe6f4;border-radius:10px;background:#f5f8fd;margin:0 0 16px}
+.is-financial-note .financial-note-launcher{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+.is-financial-note .financial-note-launcher button,.is-financial-note .financial-note-form-actions button{padding:10px 15px;border:1px solid #b8cce9;border-radius:8px;font:600 14px/1.5 system-ui;cursor:pointer}
+.is-financial-note .financial-note-launcher .is-primary{background:#2460df;color:#fff;border-color:#2460df}
+.is-financial-note .financial-note-end-toggle{background:#fff;color:#64748b}
+.is-financial-note .financial-note-editor,.is-financial-note .financial-note-ending{padding:16px;border:1px solid #d7e3f3;border-radius:10px;background:#f8faff;margin:0 0 16px}
+.is-financial-note .financial-note-editor[hidden],.is-financial-note .financial-note-ending[hidden]{display:none!important}
+.is-financial-note .financial-note-editor h3,.is-financial-note .financial-note-ending h3{font-size:16px;margin:0 0 12px}
+.is-financial-note .financial-note-ending p{font-size:14px;line-height:1.5;margin:0 0 14px}
+.is-financial-note .financial-note-ending label{display:block;margin:0 0 14px;font-size:14px}
+.is-financial-note .financial-note-ending .financial-note-finish{background:#fff1e6;color:#9a3412;border-color:#fdba74}
+
+.is-financial-note [hidden]{display:none!important}
+.is-financial-note .financial-note-end-toggle{margin-left:auto}
