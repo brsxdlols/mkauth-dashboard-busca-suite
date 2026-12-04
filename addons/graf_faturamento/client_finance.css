@@ -3,3 +3,18 @@
 @media(max-width:900px){.cf-body #systopo{width:100%;min-width:0;max-width:100%}.cf-body #systopo>.level-item{min-width:0;flex:1 1 0}.cf-body #systopo>.level-item>div{width:100%;min-width:0}.cf-body #UUE_NProvedor{white-space:normal;overflow-wrap:anywhere}}
 
 @media(max-width:480px){.cf-filters label{flex:1 1 100%}.cf-filters input,.cf-filters select{font-size:16px}.cf-table-heading>div{display:flex;gap:8px;flex-wrap:wrap}}
+
+/* A complete customer record per card; desktop and print keep the native table. */
+@media screen and (max-width:700px){
+ .cf-table-wrap{margin:12px;overflow:visible;min-width:0}
+ .cf-report table,.cf-report tbody{display:block;width:100%;min-width:0;white-space:normal}
+ .cf-report thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .cf-report tbody tr,.cf-report tbody tr:nth-child(even){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:12px;margin-bottom:12px;border:1px solid #d9e4ef;border-left:3px solid #087ecf;border-radius:9px;background:#fff}
+ .cf-report td{display:block;min-width:0;padding:8px 0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+ .cf-report td[data-label]::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:11px;font-weight:600;color:#60758b}
+ .cf-report td.cf-client-name{grid-column:1/-1;padding:0 0 9px;border-bottom:1px solid #e2e9f1;font-size:14px;font-weight:700;color:#24445f}
+ .cf-client-name .cf-login{font-size:12px;font-weight:400;margin-top:3px}
+ .cf-report td.cf-client-action{grid-column:1/-1;border-top:1px solid #e2e9f1;margin-top:4px;padding:9px 0 0}
+ .cf-client-action a{display:inline-block;padding:6px 10px;border-radius:5px;background:#eef6ff;color:#0967c6;text-decoration:none;font-weight:600}
+ .cf-report td.cf-empty{grid-column:1/-1}
+}
