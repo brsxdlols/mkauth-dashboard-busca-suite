@@ -112,3 +112,7 @@
 
 .client-invoices-modal tbody td{vertical-align:middle}
 .client-invoices-modal .invoice-financial-note-label{vertical-align:baseline;position:relative;top:1px}
+
+.client-invoices-modal .invoice-number-content{display:inline-flex;align-items:center;gap:7px;line-height:24px}
+.client-invoices-modal .invoice-number-content .invoice-financial-note-label{display:flex;align-items:center;position:static;margin:0;line-height:1;flex:none}
+.client-invoices-modal .invoice-number-content svg{display:block;width:18px;height:18px}
