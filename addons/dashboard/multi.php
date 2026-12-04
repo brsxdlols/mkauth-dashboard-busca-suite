@@ -49,7 +49,7 @@ if ($canTotals) {
             array('Observação',(int)$counts['observation'],$base,'obs','mint'),
             array('Bloqueados',(int)$counts['blocked'],$base,'bloq','red'),
             array('Atrasados',(int)$late['late'],$base,'atrasado','yellow'),
-            array('Desativados',(int)$disabled['disabled'],$base+(int)$disabled['disabled'],'desativado','gray'),
+            array('Desativados',(int)$disabled['disabled'],null,'desativado','gray'),
             array('Sem carnê',(int)$counts['no_booklet'],$total,'sem carne','outline-danger'),
             array('Sem títulos',(int)$counts['no_titles'],$total,'sem tit','outline-danger')
         );
@@ -103,6 +103,8 @@ if ($canTotals) {
 .multi-stat.outline-danger .multi-stat-icon{background:#fff0f2}
 
 .multi-portal-search-row{display:flex;align-items:stretch;gap:10px;margin-bottom:16px}.multi-portal-link{flex:0 0 300px;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:#1969e8;color:#fff!important;text-decoration:none!important;box-shadow:0 5px 14px #1761c91a}.multi-portal-link>i{font-size:26px}.multi-portal-link>span{display:flex;flex-direction:column;gap:3px}.multi-portal-link strong{font-size:14px}.multi-portal-link small{font-size:11px}.multi-portal-link>b{margin-left:auto;font-size:22px}.multi-portal-search-row .multi-search{flex:1;min-width:0;margin:0}.multi-portal-search-row .multi-search input{width:100%;min-width:0}.multi-portal-search-row .multi-search button{min-width:92px}.multi-config-link{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border:1px solid #cbdaf0;border-radius:10px;background:#f5f8fc;color:#244770;text-decoration:none!important;font-size:13px;white-space:nowrap}.multi-config-link:hover{background:#eaf2ff}.multi-shortcuts{padding:16px!important}.multi-shortcuts-button{display:inline-flex;align-items:center;gap:6px;padding:11px 17px;border:0;border-radius:10px;background:#2879ef;color:#fff;font-size:13px;font-weight:700;box-shadow:0 6px 15px #204e851a;cursor:pointer}.multi-shortcuts-button:hover{background:#1765db}@media(max-width:1000px){.multi-portal-search-row{flex-wrap:wrap}.multi-portal-link{flex:1 1 100%;box-sizing:border-box}.multi-portal-search-row .multi-search{flex:1 1 65%}}@media(max-width:600px){.multi-portal-search-row .multi-search{flex-direction:row;flex-basis:100%}.multi-config-link{width:100%;box-sizing:border-box}.multi-portal-link{flex-basis:100%}}
+.multi-stat.gray strong{margin-top:auto;margin-bottom:auto}
+@media(max-width:600px){.multi-cards>.multi-stat-total{grid-column:1/-1}}
 </style><link rel="stylesheet" href="/admin/addons/shared/ip_conflicts.css?v=20261020-1">
 <script src="/admin/addons/shared/ip_conflicts.js?v=20261024-1" defer></script>
 <link rel="stylesheet" href="dashboard_tables_mobile.css?v=20261126-1"><script src="dashboard_tables_mobile.js?v=20261126-1" defer></script><link rel="stylesheet" href="dashboard_density.css?v=<?=substr(hash_file('sha256',__DIR__.'/dashboard_density.css'),0,12)?>"><script src="dashboard_density.js?v=20261117-4" data-show-shortcuts="<?=mka_suite_get_show_shortcuts($conn)?'sim':'nao'?>" data-can-manage="<?=permissao('perm_config')?'sim':'nao'?>" defer></script><?php include __DIR__.'/mobile_layout.php'; ?></head><body class="multi-page mka-suite-dashboard-page">
@@ -119,7 +121,7 @@ if ($canTotals) {
 <section class="multi-summary"><h2>Clientes</h2>
 <?php if (!$canTotals) { ?><p>Seu usuário não possui permissão para visualizar os totais.</p><?php } elseif($multiError) { ?><p role="alert">Não foi possível carregar os indicadores. Tente novamente.</p><?php } else { ?>
 <div class="multi-cards"><?php $multiIcons=array('blue'=>'bi-people-fill','light'=>'bi-person-plus-fill','cyan'=>'bi-person-check-fill','mint'=>'bi-eye-fill','red'=>'bi-person-fill-lock','yellow'=>'bi-clock-fill','gray'=>'bi-person-x-fill'); foreach($cards as $card) { $multiIcon=isset($multiIcons[$card[4]])?$multiIcons[$card[4]]:($card[3]==='sem carne'?'bi-file-earmark-x-fill':'bi-receipt'); ?>
-<a class="multi-stat <?= $card[4] ?>" href="../busca_inteligente/index.php?busca=<?=rawurlencode($card[3])?>"><i class="multi-stat-icon <?= $multiIcon ?>" aria-hidden="true"></i><span><?=mka_contract_escape($card[0])?></span><strong><?=number_format($card[1],0,',','.')?></strong><small><?=number_format($card[2]>0 ? $card[1]/$card[2]*100 : 0,2,',','.')?>%</small></a>
+<a class="multi-stat <?= $card[4] ?><?=$card[4]==='blue'?' multi-stat-total':''?>" href="../busca_inteligente/index.php?busca=<?=rawurlencode($card[3])?>"><i class="multi-stat-icon <?= $multiIcon ?>" aria-hidden="true"></i><span><?=mka_contract_escape($card[0])?></span><strong><?=number_format($card[1],0,',','.')?></strong><?php if($card[2]!==null){?><small><?=number_format($card[2]>0 ? $card[1]/$card[2]*100 : 0,2,',','.')?>%</small><?php } ?></a>
 <?php } ?></div><?php } ?></section>
 
 
