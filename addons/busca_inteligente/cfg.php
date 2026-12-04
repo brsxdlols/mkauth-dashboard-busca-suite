@@ -15,6 +15,7 @@ require_once __DIR__ . '/../shared/layout_mode.php';
         @media(max-width:900px){.config-grid{grid-template-columns:1fr}}@media(max-width:520px){.suite-toolbar span{display:none}.config-grid{margin-inline:8px}.config-card td{align-items:flex-start;flex-direction:column}.config-card input,.config-card select{width:100%}}
     </style>
     <?php require_once __DIR__.'/../shared/support_navigation.php';mka_support_navigation($link,$Manifest,(string)$usuario_logado,'settings'); ?>
+    <p style="margin:0 15px 14px;color:#60738c;font-size:12px">Busca Inteligente · Versão <strong><?=htmlspecialchars((string)($Manifest->version??'—'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></strong></p>
     <section class="config-card no_print" id="config-performance" style="margin:0 15px 20px">
         <h2 style="font-size:18px;font-weight:750;color:#27364a">Desempenho do sistema</h2>
         <p>Consulte o tempo das consultas e verifique possíveis pontos de lentidão.</p>

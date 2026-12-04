@@ -3,7 +3,7 @@ require_once __DIR__.'/installations.php';
 function mka_support_navigation($db,$manifest,$operator,$active) {
     $escape=function($value){return htmlspecialchars((string)$value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');};
     $items=array(
-        array('home','index.php','bi-house-door-fill',($manifest->name??'Início').' - V '.($manifest->version??'')),
+        array('home','index.php','bi-house-door-fill','Início'),
         array('alerts','cli_conn_alerta.php','bi-exclamation-circle-fill','Alertas'),
         array('offline','clientes_offline.php','bi-plug','Clientes offline'),
         array('attendance','atendimentos.php','bi-chat-left-text','Atendimentos'),
