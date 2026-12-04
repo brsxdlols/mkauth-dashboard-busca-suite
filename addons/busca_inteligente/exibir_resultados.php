@@ -371,6 +371,7 @@ if ($result === false || $result_limit === false) {
     .last-update-popover .last-update-history-more { position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid #bdd3f5;border-radius:50%;background:#edf4ff;color:#1c60b7;font:700 20px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 2px 5px #1b4f8510; }
     .last-update-popover .last-update-history-more:hover { background:#1d6ce0;color:#fff;border-color:#1d6ce0; }
     .last-update-popover .last-update-history-more:focus-visible { outline:2px solid #1d6ce0;outline-offset:2px; }
+    @media(max-width:600px){.connection-settings-dialog .connection-settings-body{overflow-wrap:anywhere;min-width:0}.connection-settings-dialog header h2{font-size:18px}}
     .last-update-popover[hidden] {
         display: none !important;
     }
@@ -1058,6 +1059,7 @@ function mkaShowLastUpdateDetails(link) {
     var wrap = link.closest('.last-update-audit-wrap');
     var popover = wrap ? wrap.querySelector('.last-update-popover') : null;
     if (!popover) return false;
+    if (window.matchMedia('(max-width:600px)').matches) { var historyButton=popover.querySelector('[data-client-update-history]');if(historyButton){popover.hidden=true;historyButton.click();return false;} }
     document.querySelectorAll('.last-update-popover:not([hidden])').forEach(function (item) {
         if (item !== popover) item.hidden = true;
     });
@@ -2013,7 +2015,7 @@ if ($observacao == "sim" && !empty($ip_conn[strtolower($login_cliente)])) {
                                                                     <div class="dados_cliente client-mac-line"><span><b>MAC:</b> <span data-client-mac-value><?= htmlspecialchars($client_mac!==''?$client_mac:'Não preenchido',ENT_QUOTES,'UTF-8'); ?></span></span><button type="button" class="connection-diagnostic-btn binding-info-button" data-binding-info data-binding-login="<?= htmlspecialchars($login_cliente,ENT_QUOTES,'UTF-8'); ?>" data-saved-mac="<?= htmlspecialchars($client_mac,ENT_QUOTES,'UTF-8'); ?>" data-saved-ip="<?= htmlspecialchars($client_saved_ip,ENT_QUOTES,'UTF-8'); ?>" data-binding-mac="<?= htmlspecialchars($client_bind_mac,ENT_QUOTES,'UTF-8'); ?>" data-binding-ip="<?= htmlspecialchars($client_fix_ip,ENT_QUOTES,'UTF-8'); ?>" aria-label="Ver parâmetros de MAC e IP" title="Ver parâmetros de MAC e IP">?</button></div>
                                                                     <p class='dados_cliente'>
 
-                                                                        <b>Plano:</b> <a href="#" onclick="return mkaOpenContentModal('client_plan.php?uuid=<?= rawurlencode((string)$uuid_cliente); ?>', 'Configurações do plano');" title="Consultar configurações e valor do plano"><?= htmlspecialchars((string)$plano_cliente,ENT_QUOTES,'UTF-8'); ?></a>
+                                                                        <b>Plano:</b> <a href="#" onclick="return mkaOpenContentModal('client_plan.php?uuid=<?= rawurlencode((string)$uuid_cliente); ?>', 'Plano do cliente');" title="Consultar configurações e valor do plano"><?= htmlspecialchars((string)$plano_cliente,ENT_QUOTES,'UTF-8'); ?></a>
 							                </p>
 <p class='dados_cliente'><b>Dias de corte:</b> <a class="cut-day-link no_print" href="#" onclick="return mkaOpenContentModal('client_cut_day.php?id=<?= urlencode($uuid_cliente); ?>', <?= htmlspecialchars(json_encode('Alterar dia de corte — ' . $nome_cliente), ENT_QUOTES, 'UTF-8'); ?>);" title="Consultar ou alterar os dias de corte"><?= $dias_corte_cliente; ?></a><span class="d-print-inline d-none"><?= $dias_corte_cliente; ?></span></p>
                                                                     
