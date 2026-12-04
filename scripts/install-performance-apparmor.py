@@ -38,6 +38,30 @@ def patched_profile(source):
         raise ValueError("Fim do perfil AppArmor nao reconhecido.")
     return source[:end.start()] + "\n" + INCLUDE + source[end.start():]
 
+def archived_parser_package(apt, package, os_release=Path('/etc/os-release'), keyring=Path('/usr/share/keyrings/debian-archive-keyring.gpg')):
+    # MK-AUTH 25.x may still use Debian 10 after the public Buster mirror retired.
+    # Use private APT state and a signed official archive, never rewrite system sources.
+    values={}
+    if os_release.is_file():
+        for line in os_release.read_text().splitlines():
+            if '=' in line:
+                key,value=line.split('=',1);values[key]=value.strip().strip('"')
+    if values.get('VERSION_CODENAME') not in ('buster','beowulf') or not keyring.is_file():
+        raise RuntimeError('Repositorio sem candidato e sem alternativa de arquivo compativel. Politica nativa preservada.')
+    archive=package/'official-buster-archive';archive.mkdir(mode=0o700,exist_ok=True)
+    lists=archive/'lists';(lists/'partial').mkdir(parents=True,exist_ok=True)
+    cache=archive/'cache';cache.mkdir(exist_ok=True)
+    source=archive/'sources.list';source.write_text('deb [signed-by='+str(keyring)+'] https://archive.debian.org/debian buster main\n')
+    options=['-o','Dir::Etc::sourcelist='+str(source),'-o','Dir::Etc::sourceparts=-','-o','Dir::State::lists='+str(lists),'-o','Dir::Cache='+str(cache),'-o','Acquire::Check-Valid-Until=false','-o','Acquire::Retries=1']
+    for label,command in [('update',[apt]+options+['update']),('download',[apt]+options+['download','apparmor'])]:
+        result=subprocess.run(command,cwd=str(archive),capture_output=True,text=True,timeout=120)
+        log=archive/(label+'.log');log.write_text(result.stdout+result.stderr);log.chmod(0o600)
+        if result.returncode:raise RuntimeError('Arquivo oficial Debian indisponivel ou assinatura recusada. Politica nativa preservada; consulte '+str(log))
+    files=list(archive.glob('apparmor_*.deb'))
+    if len(files)!=1:raise RuntimeError('Pacote AppArmor do arquivo oficial ausente ou ambiguo. Politica nativa preservada.')
+    print('[apparmor] Parser obtido do arquivo oficial Debian com assinatura APT; repositorios do sistema preservados.',flush=True)
+    return files[0]
+
 def find_parser(backup):
     loader=shutil.which('apparmor_parser',path='/usr/sbin:/usr/bin:/sbin:/bin')
     if loader:return loader
@@ -52,8 +76,8 @@ def find_parser(backup):
     (package/'download.log').write_text(result.stdout+result.stderr)
     (package/'download.log').chmod(0o600)
     files=list(package.glob('apparmor_*.deb'))
-    if result.returncode or len(files)!=1:raise RuntimeError('Nao foi possivel obter apparmor_parser. Politica nativa preservada; consulte os repositorios APT e download.log no backup.')
-    subprocess.run([deb,'--extract',str(files[0]),str(package/'extracted')],check=True,timeout=30)
+    archive=files[0] if result.returncode==0 and len(files)==1 else archived_parser_package(apt,package)
+    subprocess.run([deb,'--extract',str(archive),str(package/'extracted')],check=True,timeout=30)
     candidates=[p for p in (package/'extracted').rglob('apparmor_parser') if p.is_file() and not p.is_symlink()]
     if len(candidates)!=1:raise RuntimeError('Parser nao encontrado no pacote Debian.')
     # Keep distro include files private too: minimal images may lack tunables/global.

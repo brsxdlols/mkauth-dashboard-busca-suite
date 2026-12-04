@@ -86,8 +86,32 @@ def restart_cron():
         raise RuntimeError('Falha ao reiniciar cron: '+result.stdout.decode('utf-8', errors='replace').strip())
 
 
-def apply(backup, cron_file=Path('/etc/cron.d/desbloqueio')):
-    backup, cron_file = Path(backup), Path(cron_file)
+def discover(cron_dir=Path('/etc/cron.d'), system_cron=Path('/etc/crontab'), user_cron=Path('/var/spool/cron/crontabs/root')):
+    found=[]
+    files=[(p,False) for p in sorted(cron_dir.glob('*')) if re.fullmatch(r'[A-Za-z0-9_-]+',p.name)]+[(system_cron,False),(user_cron,True)]
+    for path,user_format in files:
+        if path.is_symlink() or any(p.is_symlink() for p in path.parents) or not path.is_file():continue
+        jobs=[]
+        for line in path.read_bytes().splitlines():
+            fields=line.split(None,5 if user_format else 6)
+            if not fields or fields[0].startswith(b'#') or len(fields)!=(6 if user_format else 7):continue
+            job=native_job(fields[-1])
+            if job:jobs.append(job)
+        if FINANCIAL_JOBS.intersection(jobs):found.append((path,user_format))
+    return found
+
+def apply(backup, cron_file=None):
+    search_default=cron_file is None
+    backup, cron_file = Path(backup), Path('/etc/cron.d/desbloqueio') if cron_file is None else Path(cron_file)
+    if search_default and not cron_file.exists():
+        candidates=discover()
+        if len(candidates)>1:raise RuntimeError('Mais de um agendamento nativo encontrado; nenhuma duplicacao ou alteracao aplicada: '+', '.join(str(p) for p,u in candidates))
+        if candidates:
+            cron_file,user_format=candidates[0]
+            if user_format:
+                print('[rotinas] Desbloqueio encontrado no crontab de root; preservado. Nao crie /etc/cron.d/desbloqueio em paralelo.')
+                return 'user-crontab'
+            print('[rotinas] Cron nativo de desbloqueio localizado em '+str(cron_file))
     if cron_file.is_symlink() or any(p.is_symlink() for p in cron_file.parents):
         raise RuntimeError('Cron simbolico preservado.')
     if not cron_file.exists():
@@ -135,7 +159,8 @@ if __name__ == '__main__':
     try:
         if os.geteuid() != 0:
             raise RuntimeError('Execute como root.')
-        apply(args.backup)
+        status=apply(args.backup)
+        if status in ('absent','user-crontab'):raise RuntimeError('Intervalo de desbloqueio nao confirmado; rotina preservada, sem criar cron duplicado.')
     except Exception as error:
         print('[aviso] Agendamento de desbloqueio nao confirmado: '+str(error))
         raise SystemExit(1)

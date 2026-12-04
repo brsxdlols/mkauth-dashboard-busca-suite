@@ -23,6 +23,27 @@ class PerformancePolicyTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'Politica nativa preservada'):module.find_parser(Path(d))
                 self.assertEqual(run.call_count,1);self.assertTrue((Path(d)/'parser-package/download.log').is_file())
 
+    def test_old_distro_uses_signed_private_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);release=root/'os-release';release.write_text('VERSION_CODENAME=beowulf\n');key=root/'archive-keyring.gpg';key.write_bytes(b'fixture');calls=[]
+            def run(command,**kwargs):
+                calls.append(command)
+                if command[-2:] == ['download','apparmor']:(Path(kwargs['cwd'])/'apparmor_fixture.deb').write_bytes(b'fixture')
+                return SimpleNamespace(returncode=0,stdout='',stderr='')
+            with patch.object(module.subprocess,'run',side_effect=run):result=module.archived_parser_package('/usr/bin/apt-get',root,release,key)
+            self.assertTrue(result.is_file());self.assertEqual(len(calls),2)
+            source=root/'official-buster-archive/sources.list';self.assertIn('signed-by='+str(key),source.read_text());self.assertIn('https://archive.debian.org/debian buster main',source.read_text())
+            for command in calls:
+                self.assertIn('Dir::Etc::sourceparts=-',command)
+                self.assertNotIn('--allow-unauthenticated',command)
+                self.assertTrue(any(value.startswith('Dir::State::lists='+str(root)) for value in command))
+    def test_archive_fallback_rejects_unknown_distro(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);release=root/'os-release';release.write_text('VERSION_CODENAME=unknown\n');key=root/'key';key.write_bytes(b'fixture')
+            with patch.object(module.subprocess,'run') as run:
+                with self.assertRaisesRegex(RuntimeError,'Politica nativa preservada'):module.archived_parser_package('/apt',root,release,key)
+                run.assert_not_called()
+
     def test_native_addon_routing(self):
         apache = '<Directory /opt/mk-auth/admin/addons>\nSetHandler "proxy:unix:/run/php-central.sock|fcgi://127.0.0.1/"\n</Directory>'
         self.assertEqual(module.diagnostic_pools(apache), ["admin", "central"])

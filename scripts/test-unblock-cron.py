@@ -60,6 +60,18 @@ class UnblockCron(unittest.TestCase):
             self.assertEqual(cron.read_bytes(),NATIVE)
             self.assertFalse(json.loads((root/'failure/cron.json').read_text())['completed'])
 
+    def test_discovery_other_file_and_user_crontab(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);cron=root/'cron.d';cron.mkdir();other=cron/'mk-auth-native';other.write_bytes(NATIVE)
+            system=root/'crontab';user=root/'root-crontab'
+            self.assertEqual(module.discover(cron,system,user),[(other,False)])
+            (cron/'disabled.bak').write_bytes(NATIVE)
+            self.assertEqual(module.discover(cron,system,user),[(other,False)])
+            user.write_bytes(b'*/10 * * * * /opt/mk-auth/scripts/liberar.php\n')
+            self.assertEqual(module.discover(cron,system,user),[(other,False),(user,True)])
+            system.write_bytes(b'*/5 * * * * root echo /opt/mk-auth/scripts/liberar.php\n')
+            self.assertEqual(len(module.discover(cron,system,user)),2)
+
     def test_missing_file_is_not_created(self):
         with tempfile.TemporaryDirectory()as directory,mock.patch.object(module,'restart_cron')as restart:
             root=Path(directory);self.assertEqual(module.apply(root/'backup',root/'missing'),'absent')
