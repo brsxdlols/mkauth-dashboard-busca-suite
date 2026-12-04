@@ -19,5 +19,13 @@ try{
     if(substr_count($mine,'Usu&aacute;rio:')!==2||strpos($mine,'bob')!==false)throw new RuntimeException('Foreign session leaked into mine');
     $_SESSION=array();if(render_sessions_fixture($patched,$files)!=='')throw new RuntimeException('Empty actor must not match foreign sessions');
     try{mka_web_sessions_patch('unknown native source');throw new LogicException('Unknown source accepted');}catch(RuntimeException $e){}
+    $readOnly= <<<'PHP'
+include('sessao_admin.hhvm');foreach($files as $file){$row=MKAC_SESSAO::unzerialize(file_get_contents($file));echo '<article class="media"><strong> SO: </strong> Windows</article>';}
+PHP;
+    $readOnlyPatched=mka_web_sessions_patch($readOnly);
+    if(strpos($readOnlyPatched,'executar_sessao')!==false||strpos($readOnlyPatched,'window.confirm')!==false)throw new RuntimeException('Read-only vendor page gained an action');
+    $_SESSION=array('MKA_Usuario'=>'bob');$_GET=array('scope'=>'mine');$readOnlyPatched=str_replace("include('sessao_admin.hhvm');",'', $readOnlyPatched);$html=render_sessions_fixture($readOnlyPatched,$files);
+    if(substr_count($html,'Usu&aacute;rio:')!==1||strpos($html,'bob')===false||strpos($html,'alice')!==false)throw new RuntimeException('Read-only owner/scope filter invalid');
+    try{mka_web_sessions_patch(str_replace('</article>','<button>Unknown action</button></article>',$readOnly));throw new LogicException('Unknown native control accepted');}catch(RuntimeException $e){}
     echo "PASS owner escaping, mine-only filter, empty-actor rejection and native authentication/logout preservation\n";
 }finally{foreach($files as$file)unlink($file);rmdir($directory);}

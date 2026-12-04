@@ -21,9 +21,13 @@ def main():
     else:original=target
     # Decode only. Never invoke authentication, enumeration or logout at installation.
     check=backup/'check.php'
-    check.write_text("<?php define('MKA_WEB_SESSIONS_TEST',true);require "+literal(runtime)+";require "+literal(runtime.parent/'native_activity_performance.php')+";$p=$argv[1];eval('?>'.mka_activity_decoder_source(file_get_contents($p),$p));mka_web_sessions_patch($mkaActivityDecoded);echo 'compatible';")
-    result=subprocess.check_output(['php',str(check),str(original)],stderr=subprocess.STDOUT).decode().strip()
-    if result!='compatible':raise RuntimeError('Lista nativa incompativel.')
+    check.write_text("<?php define('MKA_WEB_SESSIONS_TEST',true);require "+literal(runtime)+";require "+literal(runtime.parent/'native_activity_performance.php')+";$p=$argv[1];eval('?>'.mka_activity_decoder_source(file_get_contents($p),$p));try{mka_web_sessions_patch($mkaActivityDecoded);echo 'compatible';}catch(RuntimeException $e){fwrite(STDERR,$e->getMessage());exit(2);}")
+    checked=subprocess.run(['php',str(check),str(original)],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    result=checked.stdout.decode(errors='replace').strip()
+    if checked.returncode or result!='compatible':
+        detail=checked.stderr.decode(errors='replace').strip()
+        if checked.returncode==2 and detail:raise RuntimeError(detail)
+        raise RuntimeError('Validacao da lista nativa falhou no PHP; original preservado. Confira o verificador no backup.')
     storage.mkdir(parents=True,exist_ok=True);storage.chmod(0o755)
     saved=storage/('sessoes-'+digest(original)+'.hhvm')
     if not saved.exists():shutil.copy2(original,saved);saved.chmod(0o444)
@@ -38,7 +42,7 @@ def main():
         manifest.write_text(json.dumps({'original':str(saved),'source_sha256':digest(saved),'installed_sha256':digest(target)},indent=2))
     finally:
         if os.path.exists(name):os.unlink(name)
-    print('[sessoes] Usuario identificado em cada sessao; autenticacao e acao Deslogar nativas preservadas.')
+    print('[sessoes] Usuario identificado em cada sessao; autenticacao e controles nativos preservados (inclusive lista somente consulta).')
 if __name__=='__main__':
     try:main()
     except Exception as e:print('[aviso] Lista de sessoes preservada: '+str(e));raise SystemExit(1)

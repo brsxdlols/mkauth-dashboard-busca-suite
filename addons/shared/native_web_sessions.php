@@ -16,7 +16,9 @@ function mka_web_sessions_patch($source) {
     $confirm=' onclick="return window.confirm(&quot;Deslogar o usu&aacute;rio &quot; + this.getAttribute(&quot;data-mka-session-user&quot;) + &quot; desta sess&atilde;o? O acesso deste navegador ser&aacute; encerrado.&quot;)" ';
     $attribute="data-mka-session-user=\"';echo htmlspecialchars((string)(".$owner."??''),ENT_QUOTES|ENT_SUBSTITUTE,'ISO-8859-1');echo '\"".$confirm;
     $source=preg_replace_callback('/href="executar_sessao\.(?:hhvm|php)\?acao=deslogar(?=&|")/',function($match)use($attribute){return $attribute.$match[0];},$source,-1,$buttons);
-    if($buttons!==1)throw new RuntimeException('Acao nativa Deslogar incompativel; original preservado.');
+    // MK-AUTH 24.05 has authenticated read-only session cards, without a logout control.
+    $readOnly=$buttons===0 && substr_count($source,'<article class="media">')===1 && !preg_match('/<(?:a|button|form|input)\b/i',$source);
+    if($buttons!==1&&!$readOnly)throw new RuntimeException('Acao nativa Deslogar incompativel; original preservado.');
     return $source;
 }
 if(defined('MKA_WEB_SESSIONS_TEST'))return;

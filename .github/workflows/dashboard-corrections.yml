@@ -57,3 +57,4 @@ jobs:
           php scripts/test-registration-defaults.php
           php scripts/test-billing-navigation.php
           php scripts/test-installation-delete.php
+          php scripts/test-native-web-sessions.php
