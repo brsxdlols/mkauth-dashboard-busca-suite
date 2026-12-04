@@ -7,6 +7,8 @@ on:
       - 'scripts/test-contract-addon-install.py'
       - 'scripts/install-performance-apparmor.py'
       - 'addons/shared/native_contract_renderer.php'
+      - 'addons/shared/native_contract_engine.php'
+      - 'scripts/test-contract-engine.php'
       - '.github/workflows/contracts-integration.yml'
   pull_request:
 jobs:
