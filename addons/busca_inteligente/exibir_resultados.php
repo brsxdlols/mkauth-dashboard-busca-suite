@@ -574,6 +574,9 @@ if ($result === false || $result_limit === false) {
     .connection-diagnostic-btn.is-manual-unlock:hover { border-color:#5fc58a; background:#dcf8e7; color:#0d6038; }
 
     .connection-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:7px; }
+    @media(min-width:601px){.client-data-col{container-type:inline-size;container-name:clientconnection}}
+    @container clientconnection (max-width:400px){.connection-actions .is-manual-block .connection-action-label,.connection-actions .is-manual-unlock .connection-action-label{display:none}.connection-actions .is-manual-block,.connection-actions .is-manual-unlock{min-width:28px;width:28px;justify-content:center;flex:none}}
+    @container clientconnection (max-width:380px){.connection-actions{gap:3px!important}.connection-actions .connection-diagnostic-btn{font-size:10px!important;padding:5px 4px!important}}
     .connection-actions .connection-diagnostic-btn { margin-top:0; }
     @media(min-width:601px){.client-data-col .connection-actions{gap:4px}.client-data-col .connection-actions .connection-diagnostic-btn{font-size:11px;padding:5px 6px;white-space:nowrap;gap:4px}.client-data-col .connection-actions .connection-diagnostic-btn i{font-size:11px}}
     .invoice-summary-line { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
@@ -2053,9 +2056,9 @@ if ($observacao == "sim" && !empty($ip_conn[strtolower($login_cliente)])) {
                                                                         <a class="connection-diagnostic-btn" href="#" onclick="return mkaOpenRepairDiagnostic(<?= htmlspecialchars(json_encode($login_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>);" title="Diagnosticar e reparar este cliente"><i class="fa-solid fa-screwdriver-wrench"></i> Diagnostico</a>
 
                                                                         <?php if (strtolower(trim((string) $bloqueado)) === 'sim') { ?>
-                                                                        <a class="connection-diagnostic-btn is-manual-unlock" href="#" onclick="return mkaRunClientBlock(<?= htmlspecialchars(json_encode($uuid_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>, 'desbloqueio');" title="Desbloquear sem conceder prazo de confiança"><i class="fa-solid fa-lock-open"></i> Desbloquear</a>
+                                                                        <a class="connection-diagnostic-btn is-manual-unlock" href="#" onclick="return mkaRunClientBlock(<?= htmlspecialchars(json_encode($uuid_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>, 'desbloqueio');" aria-label="Desbloquear sem conceder prazo de confiança" title="Desbloquear sem conceder prazo de confiança"><i class="fa-solid fa-lock-open" aria-hidden="true"></i><span class="connection-action-label">Desbloquear</span></a>
                                                                         <?php } else { ?>
-                                                                        <a class="connection-diagnostic-btn is-manual-block" href="#" onclick="return mkaRunClientBlock(<?= htmlspecialchars(json_encode($uuid_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>, 'bloqueio');" title="Bloquear este cliente pelo MK-AUTH"><i class="fa-solid fa-user-lock"></i> Bloquear</a>
+                                                                        <a class="connection-diagnostic-btn is-manual-block" href="#" onclick="return mkaRunClientBlock(<?= htmlspecialchars(json_encode($uuid_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>, 'bloqueio');" aria-label="Bloquear este cliente" title="Bloquear este cliente pelo MK-AUTH"><i class="fa-solid fa-lock" aria-hidden="true"></i><span class="connection-action-label">Bloquear</span></a>
                                                                         <?php } ?>
                                                                     </div>
                                                                 </div>
