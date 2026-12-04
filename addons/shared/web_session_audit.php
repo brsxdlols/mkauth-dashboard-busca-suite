@@ -6,6 +6,7 @@ function mka_web_session_reason($reason){
  return $reason;
 }
 function mka_web_session_audit_message($event,$result){
+ foreach(array('actor','owner','reason') as $field)$event[$field]=htmlspecialchars($event[$field],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
  return 'Sessão administrativa | Responsável: '.$event['actor'].' | Usuário desconectado: '.$event['owner'].' | Data/hora: '.$event['time'].' ('.$event['zone'].') | Motivo: '.$event['reason'].' | Resultado: '.$result.' | Referência: '.$event['reference'];
 }
 function mka_web_session_audit_begin($db,$actor,$owner,$reason,$ip){

@@ -2,7 +2,7 @@
 // Isolated files only. Never terminate an installed MK-Auth session.
 $root=sys_get_temp_dir().'/mka-session-management-'.bin2hex(random_bytes(6));mkdir($root);session_save_path($root);session_start();
 class MKAC_SESSAO{public static function unserialize($raw){return unserialize($raw,array('allowed_classes'=>false));}}
-require $argv[1].'/web_session_counts.php';require $argv[1].'/web_session_management.php';
+$shared=$argv[1]??__DIR__.'/../addons/shared';require $shared.'/web_session_counts.php';require $shared.'/web_session_management.php';
 function check($condition,$message){if(!$condition)throw new Exception($message);}
 function refused($call){try{$call();}catch(RuntimeException $e){return;}throw new Exception('Action unexpectedly allowed');}
 try{

@@ -4,7 +4,7 @@ O cabeçalho mostra dois números distintos: **Usuários conectados** conta os u
 diferentes da lista administrativa nativa; **Minhas sessões** conta somente os
 acessos do operador atual. Esses indicadores não são conexões de clientes PPPoE.
 
-O primeiro atalho abre os cartões nativos com `scope=all`, mostrando os acessos de
+O primeiro atalho abre os cartões de sessão da suíte com `scope=all`, mostrando os acessos de
 todos os usuários com sistema, navegador, horário e IP. O segundo usa o mesmo
 layout com `scope=mine`, filtrado no servidor
 pelo usuário da sessão autenticada, sem aceitar um nome de usuário pela URL.
@@ -19,8 +19,7 @@ um número fictício como 01.
 
 A atualização SSE nativa de sessões do operador atual não sobrescreve esse total.
 O popup usa URL absoluta e versão de atualização para evitar uma página antiga
-em cache. O campo Usuário é produzido pelo controlador nativo com o complemento
-instalado pela suíte. Nenhuma sessão é removida ou encerrada para contar acessos.
+em cache. O campo Usuário vem do inventário nativo de sessões. Nenhuma sessão é removida ou encerrada para contar acessos.
 
 O botao Deslogar exige motivo de 3 a 1000 caracteres. Cancelar nao envia
 requisicao. O servidor valida novamente motivo, CSRF, permissao, proprietario
