@@ -115,3 +115,6 @@
 }
 
 .suite-support-navigation .suite-nav-back{box-sizing:border-box;min-width:40px;min-height:40px;justify-content:center;padding:8px}
+
+/* Keep pointer and keyboard feedback above responsive tile backgrounds. */
+.suite-support-navigation .suite-nav-links>a:not(.is-active):hover,.suite-support-navigation .suite-nav-links>a:not(.is-active):focus-visible{background:#e0edff;color:#1268db}

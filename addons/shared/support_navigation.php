@@ -18,7 +18,7 @@ function mka_support_navigation($db,$manifest,$operator,$active) {
     if($active==='home'){
         if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('disabled-report','/admin/addons/rel_desativados/','bi-person-x-fill','Desativados');
     }else{$items[]=array('settings','cfg.php','bi-gear-fill','Configurações');}
-    echo '<link rel="stylesheet" href="../shared/support_navigation.css?v=20261204-3">';
+    echo '<link rel="stylesheet" href="../shared/support_navigation.css?v=20261204-4">';
     echo '<nav class="suite-support-navigation no_print mka-suite-content-start" aria-label="Navegação do suporte"><a class="suite-nav-back" href="#" aria-label="Voltar" title="Voltar" onclick="window.history.back();return false;"><i class="bi bi-arrow-left-circle-fill" aria-hidden="true"></i></a><div class="suite-nav-links">';
     $mobileLabels=array('home'=>'Início','alerts'=>'Alertas','offline'=>'Offline','attendance'=>'Atendimentos','tickets'=>'Chamados','installations'=>'Instalações','score'=>'Score','contracts'=>'Contratos','billing'=>'Faturamento','client-bills'=>'Boletos','cash'=>'Caixa','settings'=>'Configurações','disabled-report'=>'Desativados');
     foreach($items as $item)echo '<a href="'.$escape($item[1]).'" aria-label="'.$escape($item[3]).'" title="'.$escape($item[3]).'"'.($active===$item[0]?' class="is-active" aria-current="page"':'').'><i class="bi '.$escape($item[2]).'" aria-hidden="true"></i>'.('<span class="suite-nav-label">'.$escape($item[3]).'</span><span class="suite-nav-mobile-label" aria-hidden="true">'.$escape($mobileLabels[$item[0]]??$item[3]).'</span>').'</a>';
