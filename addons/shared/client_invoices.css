@@ -136,3 +136,6 @@
 
 .is-financial-note [hidden]{display:none!important}
 .is-financial-note .financial-note-end-toggle{margin-left:auto}
+
+.client-row .client-action-toolbar .financial-note-badge{display:inline-flex;align-items:center;justify-content:center;background:#b91c1c!important;border:1px solid #b91c1c;color:#fff!important;width:30px;min-width:30px;height:30px;padding:0;box-sizing:border-box;flex:none;box-shadow:none;font-size:13px}
+.client-row .client-action-toolbar .financial-note-badge:hover{background:#991b1b!important}

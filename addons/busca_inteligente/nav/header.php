@@ -39,8 +39,8 @@ if (isset($_SESSION['MM_Usuario'])) {
 <script src="/admin/addons/shared/priority_colors.js?v=20261015-13" defer></script>
 <script src="/admin/addons/shared/visit_agenda.js?v=20261019-1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/visit_agenda.css?v=20261019-1">
-<link rel="stylesheet" href="/admin/addons/shared/client_invoices.css?v=20261204-14">
-<script src="/admin/addons/shared/client_invoices.js?v=20261204-15" defer></script>
+<link rel="stylesheet" href="/admin/addons/shared/client_invoices.css?v=20261204-16">
+<script src="/admin/addons/shared/client_invoices.js?v=20261204-16" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/additional_connection.css?v=20261020-1">
 <script src="/admin/addons/shared/additional_connection.js?v=20261020-1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/ip_conflicts.css?v=20261020-1">
@@ -60,4 +60,4 @@ if (isset($_SESSION['MM_Usuario'])) {
 <link rel="stylesheet" href="/admin/addons/shared/client_bulk_block.css?v=20261105-2">
 <script src="/admin/addons/shared/client_bulk_block.js?v=20261105-2" defer></script>
 
-<script src="/admin/addons/shared/client_mobile_layout.js?v=20261118-4" defer></script>
+<script src="/admin/addons/shared/client_mobile_layout.js?v=20261204-16" defer></script>

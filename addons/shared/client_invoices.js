@@ -90,7 +90,7 @@ function tool(label,callback){var button=node('button',label);button.type='butto
 function updateFinancialBadge(count){
  if(!selectedCard||typeof selectedCard.querySelector!=='function')return;
  var badge=selectedCard.querySelector('.financial-note-badge');if(!Number(count)){if(badge)badge.remove();return;}
- if(!badge){badge=node('a');badge.className='financial-note-badge';badge.href='#faturas-em-aberto';badge.setAttribute('data-invoices-uuid',uuid);(selectedCard.querySelector('.client-action-toolbar')||selectedCard).append(badge);}badge.textContent='⚑ Aviso financeiro · '+count;
+ if(!badge){badge=node('a');badge.className='financial-note-badge client-action-btn';badge.href='#faturas-em-aberto';badge.setAttribute('data-invoices-uuid',uuid);(selectedCard.querySelector('.client-action-toolbar')||selectedCard).append(badge);}var flag=node('i');flag.className='fa-solid fa-flag';flag.setAttribute('aria-hidden','true');badge.replaceChildren(flag);badge.title='Ver notas financeiras ('+count+')';badge.setAttribute('aria-label',badge.title);
 }
 async function openFinancialNotes(invoice){
  openChild('Nota financeira · Fatura '+(invoice.recibo||invoice.id));var signal=childController.signal;
