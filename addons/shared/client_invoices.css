@@ -95,3 +95,15 @@
  .client-invoices-modal .client-invoices-actions{padding:8px 12px;flex-shrink:0}
  .client-invoices-modal .client-invoices-actions a{display:block;text-align:center;font-size:14px}
 }
+
+/* Distinct, compact invoice actions; preserve the table cell layout. */
+.client-invoices-modal .invoice-row-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0;max-width:none}
+.client-invoices-modal .invoice-row-actions a,.client-invoices-modal .invoice-row-actions button{margin:0;flex:0 0 auto;padding:6px 8px}
+.client-invoices-modal .invoice-row-actions .invoice-action-receive{background:#15803d;border-color:#15803d;color:#fff}
+.client-invoices-modal .invoice-row-actions .invoice-action-send{background:#ffedd5;border-color:#f59e0b;color:#9a3412}
+.client-invoices-modal .invoice-row-actions .invoice-action-boleto{background:#eaf2ff;border-color:#a6c4ef;color:#194f9a}
+.client-invoices-modal .invoice-row-actions .invoice-action-edit{background:#f1f5f9;border-color:#cbd5e1;color:#334155}
+.client-invoices-modal .invoice-row-actions a:hover,.client-invoices-modal .invoice-row-actions button:hover{filter:brightness(.95)}
+.client-invoices-modal .invoice-row-actions a:focus-visible,.client-invoices-modal .invoice-row-actions button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+@media(min-width:1000px){.client-invoices-modal table td:last-child,.client-invoices-modal table th:last-child{width:1%}.client-invoices-modal table td:not(:last-child){white-space:nowrap}}
+@media(max-width:999px){.client-invoices-modal .invoice-row-actions{flex-wrap:wrap;min-width:200px}}
