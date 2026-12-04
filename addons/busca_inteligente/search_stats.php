@@ -26,7 +26,7 @@ $stats['disabled'] = 0;
 $statsDisabled = mysqli_query($link, "SELECT COUNT(*) total FROM sis_cliente c WHERE $grupos c.cli_ativado='n'");
 if ($statsDisabled && ($sr = mysqli_fetch_assoc($statsDisabled))) $stats['disabled'] = (int)$sr['total'];
 // Disabled customers are separate from the existing active-customer totals.
-$searchStats[] = array('Desativados', $stats['disabled'], $percent($stats['disabled'], $stats['clients'] + $stats['disabled']), '?busca=desativado', 'is-disabled', 'fa-user-slash');
+$searchStats[] = array('Desativados', $stats['disabled'], null, '?busca=desativado', 'is-disabled', 'fa-user-slash');
 // Keep billing exceptions last.
 $billingStats = array(); $orderedStats = array();
 foreach ($searchStats as $stat) {
@@ -56,5 +56,5 @@ $searchStats = array_merge($orderedStats, $todayCards, $billingStats);
     $targetStatSearch = null;
     if (strpos($stat[3], '?busca=') !== false) { $statQuery = array(); parse_str((string)parse_url($stat[3], PHP_URL_QUERY), $statQuery); $targetStatSearch = isset($statQuery['busca']) ? strtolower(trim((string)$statQuery['busca'])) : ''; }
     $statSelected = ($targetStatSearch === null) ? ($stat[3]==='index.php' && $currentStatSearch === null) : ($currentStatSearch !== null && $currentStatSearch === $targetStatSearch);
-?><a class="search-stat-card <?= $stat[4]; ?><?= $statSelected ? ' is-selected' : ''; ?>" href="<?= $stat[3]; ?>"<?= $statSelected ? ' aria-current="true"' : ''; ?>><span class="search-stat-icon"><i class="fa-solid <?= $stat[5]; ?>"></i></span><span class="search-stat-content"><span class="search-stat-number-row"><strong class="search-stat-value"><?= (!empty($acesso_permitido) || in_array($stat[3],array('?busca=sem+carne','?busca=sem+tit'),true)) ? (int)$stat[1] : ''; ?></strong><small class="search-stat-percent"><?= !empty($acesso_permitido) ? (strpos($stat[3],'hoje=1')!==false?'':'/ ').htmlspecialchars($stat[2],ENT_QUOTES,'UTF-8') : ''; ?></small></span><span class="search-stat-label"><?= htmlspecialchars($stat[0],ENT_QUOTES,'UTF-8'); ?></span></span></a><?php } ?>
+?><a class="search-stat-card <?= $stat[4]; ?><?= $statSelected ? ' is-selected' : ''; ?>" href="<?= $stat[3]; ?>"<?= $statSelected ? ' aria-current="true"' : ''; ?>><span class="search-stat-icon"><i class="fa-solid <?= $stat[5]; ?>"></i></span><span class="search-stat-content"><span class="search-stat-number-row"><strong class="search-stat-value"><?= (!empty($acesso_permitido) || in_array($stat[3],array('?busca=sem+carne','?busca=sem+tit'),true)) ? (int)$stat[1] : ''; ?></strong><?php if($stat[2]!==null){?><small class="search-stat-percent"><?= !empty($acesso_permitido) ? (strpos($stat[3],'hoje=1')!==false?'':'/ ').htmlspecialchars($stat[2],ENT_QUOTES,'UTF-8') : ''; ?></small><?php } ?></span><span class="search-stat-label"><?= htmlspecialchars($stat[0],ENT_QUOTES,'UTF-8'); ?></span></span></a><?php } ?>
 </div>
