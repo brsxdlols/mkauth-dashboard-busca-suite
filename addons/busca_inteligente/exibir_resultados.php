@@ -575,6 +575,7 @@ if ($result === false || $result_limit === false) {
 
     .connection-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:7px; }
     .connection-actions .connection-diagnostic-btn { margin-top:0; }
+    @media(min-width:601px){.client-data-col .connection-actions{gap:4px}.client-data-col .connection-actions .connection-diagnostic-btn{font-size:11px;padding:5px 6px;white-space:nowrap;gap:4px}.client-data-col .connection-actions .connection-diagnostic-btn i{font-size:11px}}
     .invoice-summary-line { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
     .cut-day-link { font-weight:700; color:#155c9f; text-decoration:underline dotted; text-underline-offset:2px; }
 
@@ -2047,7 +2048,7 @@ if ($observacao == "sim" && !empty($ip_conn[strtolower($login_cliente)])) {
                                                                         <button type="button" class="connection-diagnostic-btn" data-clear-client-mac="<?= htmlspecialchars($login_cliente,ENT_QUOTES,'UTF-8'); ?>">Limpar MAC</button>
 
 
-                                                                        <a class="connection-diagnostic-btn" href="../radius/live.php?login=<?= urlencode($login_cliente); ?>" data-radius-login="<?= htmlspecialchars($login_cliente, ENT_QUOTES, 'UTF-8'); ?>">LOG RADIUS</a>
+                                                                        <a class="connection-diagnostic-btn" href="../radius/live.php?login=<?= urlencode($login_cliente); ?>" data-radius-login="<?= htmlspecialchars($login_cliente, ENT_QUOTES, 'UTF-8'); ?>">RADIUS</a>
                                                                         <a class="connection-diagnostic-btn" href='det_conn.php?login=<?= rawurlencode((string)$login_cliente); ?>' title="Ver as últimas 10 conexões"><i class="fa-solid fa-clock-rotate-left"></i> Conexões</a>
                                                                         <a class="connection-diagnostic-btn" href="#" onclick="return mkaOpenRepairDiagnostic(<?= htmlspecialchars(json_encode($login_cliente), ENT_QUOTES, 'UTF-8'); ?>, <?= htmlspecialchars(json_encode($nome_cliente), ENT_QUOTES, 'UTF-8'); ?>);" title="Diagnosticar e reparar este cliente"><i class="fa-solid fa-screwdriver-wrench"></i> Diagnostico</a>
 
