@@ -45,6 +45,7 @@ jobs:
           python scripts/test-installation-delete-guard.py
           python scripts/test-performance-apparmor.py
           python scripts/test-unblock-cron.py
+          python scripts/test-offline-install-config.py
           python scripts/test-session-reason-guard.py
       - name: Dashboard behavior
         run: |

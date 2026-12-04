@@ -10,13 +10,13 @@
     @AJF TELECOM - TODOS DIREITOS RESERVADOS.
 */
 
-//Conexão com o Banco de Dados
-$link = mysqli_connect("127.0.0.1", "root", "vertrigo", "mkradius");
-
+// MKA_OFFLINE_CONFIG_V2: versioned connection bootstrap; preferences stay in the database.
+try { $link = mysqli_connect("127.0.0.1", "root", "vertrigo", "mkradius"); }
+catch (Throwable $error) { $link = false; }
 if (!$link) {
-    echo "Error: Falha ao conectar-se com o banco de dados MySQL." . PHP_EOL;
-    echo "Debugging error: " . mysqli_connect_error() . PHP_EOL;
-    exit;
+    http_response_code(503);
+    error_log('[offline-report] Database connection unavailable');
+    exit('Não foi possível conectar o relatório ao banco de dados. Confira a instalação.');
 }
 
 /*

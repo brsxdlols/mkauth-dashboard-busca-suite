@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const login = btn.getAttribute('data-login');
             const acao = btn.getAttribute('data-acao');
 
-            const mensagem = `Tem certeza que deseja marcar "${acao.toUpperCase()}" para o cliente ${login}?`;
+            const mensagem = acao === 'sim' ? `Confirmar que o equipamento do cliente ${login} foi retirado?` : `Confirmar que o equipamento do cliente ${login} não foi retirado?`;
 
             if (!confirm(mensagem)) {
                 return;
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-<link href="../shared/addon_header_mobile.css" rel="stylesheet"><link href="report.css?v=20261121-1" rel="stylesheet"></head>
+<link href="../shared/addon_header_mobile.css" rel="stylesheet"><link href="report.css?v=20261204-1" rel="stylesheet"></head>
 
 
 <body class="off-suite rd-suite">
@@ -253,7 +253,7 @@ function formatarCelular($numero) {
     <th class="text-white">Endereço</th>
     <th class="text-white">CPF/CNPJ</th>
     <th class="text-white">Telefone</th>
-    <th class="text-white">Equipamento</th>
+    <th class="text-white">Retirada de equipamento</th>
    <th class="text-white" style="white-space: nowrap;">Data de Retirada</th>
 <th class="text-white" style="white-space: nowrap;">
   <i class="bi bi-calendar"></i> Desativação
@@ -412,17 +412,7 @@ echo $paginationHtml;
 ?>
 
 
-<div class="pt-3">
-    <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap" style="font-size: 12px; padding: 8px 0;">
-        <i class="fa fa-whatsapp text-success" style="font-size: 16px;"></i>
-        <span><strong>Addon criado por Elton Pereira</strong></span>
-        <span>📱 WhatsApp: (82) 98736-1943</span>
-        <a href="https://wa.me/5582987361943?text=Ol%C3%A1%2C+gostaria+de+saber+mais+sobre+o+addon+de+Envio+de+Mensagens+Personalizadas" 
-           class="btn btn-link p-0 m-0 text-success" style="font-size: 11px;" target="_blank">
-            <i class="fa fa-comments"></i> Fale comigo
-        </a>
-    </div>
-</div>
+
         <?php include('../../baixo.php'); ?>
     </div>
 

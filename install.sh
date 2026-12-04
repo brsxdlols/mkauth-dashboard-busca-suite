@@ -244,10 +244,13 @@ for addon in rel_clientes graf_faturamento rel_cli_offline clientes_score rel_pl
   mkdir -p "${TARGET_ADDONS_DIR}/${addon}"
     # Replace addon symlinks themselves; never write through them into native MK-AUTH files.
     cp -a --remove-destination "${SCRIPT_DIR}/addons/${addon}/." "${TARGET_ADDONS_DIR}/${addon}/"
-    if [ "$addon" = rel_cli_offline ] && [ -f "${BACKUP_DIR}/addons/${addon}/config.php" ]; then
-      cp -a "${BACKUP_DIR}/addons/${addon}/config.php" "${TARGET_ADDONS_DIR}/${addon}/config.php"
-    fi
+    # Offline config.php is versioned code; SMTP/display preferences are stored in SQL.
 done
+for report_file in rel_cli_offline/config.php rel_cli_offline/offline-filters.php rel_cli_offline/offline-settings.php rel_cli_offline/offline-disconnect.php rel_desativados/index.php rel_desativados/config.php rel_desativados/registrar_retirada.php; do
+  test -s "${TARGET_ADDONS_DIR}/${report_file}"
+  lint_file "${TARGET_ADDONS_DIR}/${report_file}"
+done
+echo '[relatorios] Clientes offline atualizado e Clientes desativados instalados junto da suite.'
 python3 "${SCRIPT_DIR}/scripts/install-report-menus.py" "${TARGET_ADMIN_DIR}"
 # Grant only the web user's read access to the RADIUS log, including rotation.
 for web_user in www-data apache; do
