@@ -552,9 +552,9 @@ if (isset($_SESSION['MM_Usuario'])) {
                 overflow: hidden !important;
             }
 
-            body.mka-suite-dashboard-page img,
-            body.mka-suite-dashboard-page svg,
-            body.mka-suite-dashboard-page canvas {
+            body.mka-suite-dashboard-page #principal img,
+            body.mka-suite-dashboard-page #principal svg,
+            body.mka-suite-dashboard-page #principal canvas {
                 max-width: 100% !important;
             }
 

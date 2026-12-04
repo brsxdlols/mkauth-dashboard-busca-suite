@@ -276,7 +276,7 @@ function dashboardMobileMenuToggle(event) {
         <div class="navbar-end"><a class="navbar-item is-hidden-touch" href="/admin/logout<?php echo $ext_mk; ?>" id="mkaExit2"><i class="bi-lock-fill"></i></a></div>
     </div>
 </nav>
-<script src="../../menu.js<?php echo $ext_mk; ?>"></script>
+<script src="../../menu.js<?php echo $ext_mk; ?>" defer></script>
 <script>window.mkaAdminHeaderInitialCounts = <?php echo json_encode($dashTopSessionCounts); ?>;</script>
 <script src="/admin/addons/shared/admin_header.js?v=20261127-1"></script>
 <script>
