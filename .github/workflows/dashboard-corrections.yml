@@ -42,6 +42,7 @@ jobs:
           python scripts/test-time-install.py
           python scripts/test-routeros-api-diagnostics.py
           python scripts/test-install-map-monitor.py
+          python scripts/test-installation-delete-guard.py
       - name: Dashboard behavior
         run: |
           node scripts/test-dashboard-pg-form.cjs
@@ -53,3 +54,4 @@ jobs:
           php scripts/test-client-finance.php
           php scripts/test-registration-defaults.php
           php scripts/test-billing-navigation.php
+          php scripts/test-installation-delete.php
