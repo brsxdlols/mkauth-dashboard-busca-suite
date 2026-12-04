@@ -16,7 +16,7 @@ function mka_support_navigation($db,$manifest,$operator,$active) {
     if(mka_installation_permission($db,$operator,'perm_relFat')&&mka_installation_permission($db,$operator,'perm_clifin'))$items[]=array('client-bills','/admin/addons/graf_faturamento/clientes.php','bi-receipt','Boletos de Clientes');
     if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('cash','/admin/addons/rel_caixa/','bi-cash','Caixa');
     if($active==='home'){
-        if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('disabled-report','/admin/addons/rel_desativados/','bi-person-x-fill','Relatório Desativados');
+        if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('disabled-report','/admin/addons/rel_desativados/','bi-person-x-fill','Desativados');
     }else{$items[]=array('settings','cfg.php','bi-gear-fill','Configurações');}
     echo '<link rel="stylesheet" href="../shared/support_navigation.css?v=20261204-3">';
     echo '<nav class="suite-support-navigation no_print mka-suite-content-start" aria-label="Navegação do suporte"><a class="suite-nav-back" href="#" aria-label="Voltar" title="Voltar" onclick="window.history.back();return false;"><i class="bi bi-arrow-left-circle-fill" aria-hidden="true"></i></a><div class="suite-nav-links">';
