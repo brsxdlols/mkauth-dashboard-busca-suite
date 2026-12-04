@@ -99,3 +99,17 @@
 }
 
 @media(max-width:600px){.suite-support-navigation .suite-nav-links>a{min-height:48px;padding:5px 2px;gap:3px}.suite-support-navigation .suite-nav-links>a>i{font-size:16px}.suite-support-navigation .suite-nav-mobile-label{font-size:9px}.suite-support-navigation .suite-nav-links{gap:4px;padding-top:6px}}
+
+/* Zoom reduces the CSS viewport: use even tiles instead of orphaned flex links. */
+@media screen and (min-width:601px) and (max-width:1700px){
+ .suite-support-navigation .suite-nav-links{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:stretch}
+ .suite-support-navigation .suite-nav-links>a{box-sizing:border-box;min-width:0;min-height:48px;padding:8px;display:flex;align-items:center;justify-content:center;gap:6px;background:#f3f7fc;border-radius:8px;font-size:13px;line-height:1.25;white-space:normal;text-align:center}
+ .suite-support-navigation .suite-nav-links>a.is-active{background:#1268db;color:#fff}
+ .suite-support-navigation .suite-nav-label{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .suite-support-navigation .suite-nav-links>a>i{flex:0 0 auto;font-size:16px}
+}
+@media screen and (min-width:601px) and (max-width:1100px){
+ .suite-support-navigation>a{grid-column:1;grid-row:1}
+ .suite-support-navigation .suite-nav-tools{grid-column:3;grid-row:1}
+ .suite-support-navigation .suite-nav-links{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr));padding-top:6px;border-top:1px solid #e2eaf4}
+}
