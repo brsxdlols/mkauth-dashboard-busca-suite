@@ -109,3 +109,6 @@
 @media(max-width:999px){.client-invoices-modal .invoice-row-actions{flex-wrap:wrap;min-width:200px}}
 
 .client-invoices-modal .invoice-financial-note-label{display:inline-flex;align-items:center;justify-content:center;margin:0 0 0 7px;color:#eab308;font-size:18px;line-height:1;vertical-align:middle}
+
+.client-invoices-modal tbody td{vertical-align:middle}
+.client-invoices-modal .invoice-financial-note-label{vertical-align:baseline;position:relative;top:1px}
