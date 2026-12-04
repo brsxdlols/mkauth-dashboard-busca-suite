@@ -107,3 +107,5 @@
 .client-invoices-modal .invoice-row-actions a:focus-visible,.client-invoices-modal .invoice-row-actions button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
 @media(min-width:1000px){.client-invoices-modal table td:last-child,.client-invoices-modal table th:last-child{width:1%}.client-invoices-modal table td:not(:last-child){white-space:nowrap}}
 @media(max-width:999px){.client-invoices-modal .invoice-row-actions{flex-wrap:wrap;min-width:200px}}
+
+.client-invoices-modal .invoice-financial-note-label{display:inline-flex;align-items:center;justify-content:center;margin:0 0 0 7px;color:#986900;font-size:16px;line-height:1;vertical-align:middle}

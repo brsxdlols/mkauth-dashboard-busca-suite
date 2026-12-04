@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 if(window.mkaClientInvoicesLoaded)return;window.mkaClientInvoicesLoaded=true;
-var financialReturnRefresh=false;
+var financialReturnRefresh=false,directNoteLaunch=false;
 var scrollState=null, selectedCard=null, activeTrigger=null, highlightTimer=null;
 var child,childBody,childTitle,childTools,childStatus,childFrame,childController,childRefresh=false;
 var modal,body,caption,detailsLink,prev,next,pager,controller,generation=0,uuid,currentPage=1;
@@ -71,7 +71,7 @@ async function load(page){
  detailsLink.href=data.details_url;detailsLink.onclick=rememberDetailsReturn;detailsLink.target='_self';detailsLink.hidden=!data.details_url;
  updateFinancialBadge(data.financial_note_count);caption.textContent=data.client.nome+' · '+data.client.login;currentPage=data.page;pager.textContent=data.total+' fatura(s) · Página '+data.page+' de '+data.pages;prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;body.replaceChildren();
  if(!data.invoices.length){body.append(node('p','Nenhuma fatura em aberto para este cliente.'));return;}
- var table=node('table'),head=node('thead'),row=node('tr');['Fatura','Vencimento','Valor a liquidar','Situação','Ações'].forEach(function(text){var th=node('th',text);th.scope='col';row.append(th);});head.append(row);table.append(head);var tbody=node('tbody');data.invoices.forEach(function(invoice){var tr=node('tr');[invoice.recibo||String(invoice.id),date(invoice.datavenc),money(invoice.valor),Number(invoice.overdue)?'Vencida':'Em aberto'].forEach(function(value){tr.append(node('td',value));});if(invoice.boleto_url){var titleLink=node('a',invoice.recibo||String(invoice.id));titleLink.href='#boleto';titleLink.addEventListener('click',function(event){event.preventDefault();openNative('Boleto / PDF',invoice.boleto_url,'boleto',invoice);});tr.firstElementChild.replaceChildren(titleLink);}if(invoice.financial_note){var noteFlag=node('small','Aviso financeiro'+(invoice.financial_note.promised_on?' · Previsto '+date(invoice.financial_note.promised_on):''));noteFlag.className='invoice-financial-note-label';tr.firstElementChild.append(noteFlag);}
+ var table=node('table'),head=node('thead'),row=node('tr');['Fatura','Vencimento','Valor a liquidar','Situação','Ações'].forEach(function(text){var th=node('th',text);th.scope='col';row.append(th);});head.append(row);table.append(head);var tbody=node('tbody');data.invoices.forEach(function(invoice){var tr=node('tr');[invoice.recibo||String(invoice.id),date(invoice.datavenc),money(invoice.valor),Number(invoice.overdue)?'Vencida':'Em aberto'].forEach(function(value){tr.append(node('td',value));});if(invoice.boleto_url){var titleLink=node('a',invoice.recibo||String(invoice.id));titleLink.href='#boleto';titleLink.addEventListener('click',function(event){event.preventDefault();openNative('Boleto / PDF',invoice.boleto_url,'boleto',invoice);});tr.firstElementChild.replaceChildren(titleLink);}if(invoice.financial_note){var noteFlag=node('small','⚠');noteFlag.className='invoice-financial-note-label';noteFlag.title='Nota financeira em aberto'+(invoice.financial_note.promised_on?' · Previsto '+date(invoice.financial_note.promised_on):'');noteFlag.setAttribute('aria-label',noteFlag.title);tr.firstElementChild.append(noteFlag);}
 if(Number(invoice.overdue))tr.lastElementChild.className='invoice-overdue';var action=node('div');action.className='invoice-row-actions';if(Number(invoice.overdue)){var calculate=node('button','Calcular juros');calculate.type='button';calculate.addEventListener('click',function(){calculateInterest(invoice,calculate,tr);});action.append(calculate);}
 [['Receber',invoice.receive_url,'receive'],['Alterar',invoice.edit_url,'edit'],['Informações',invoice.info_url,'info'],['Boleto/PDF',invoice.boleto_url,'boleto'],['Enviar boleto',invoice.send_url,'send']].forEach(function(item){if(!item[1])return;var link=node('a',item[0]);link.href='#'+item[2];link.className='invoice-action-'+item[2];link.addEventListener('click',function(event){event.preventDefault();openNative(item[0],item[1],item[2],invoice);});action.append(link);});
 var noteButton=node('button',invoice.financial_note?'⚑ Nota':'Nota');noteButton.type='button';noteButton.title=invoice.financial_note?'Ver nota financeira':'Adicionar nota financeira';if(invoice.financial_note)noteButton.className='invoice-financial-note-button';noteButton.addEventListener('click',function(){openFinancialNotes(invoice);});action.append(noteButton);
@@ -81,9 +81,9 @@ if(Number(invoice.has_pix)){var pix=node('button','PIX / QR Code');pix.type='but
 function openChild(title){
  if(!child){
   child=node('dialog');child.className='client-invoice-action-modal';var header=node('header');childTitle=node('h2');childTitle.id='client-invoice-action-title';child.setAttribute('aria-labelledby',childTitle.id);var close=node('button','Voltar às faturas ×');close.type='button';close.addEventListener('click',function(){child.close();});header.append(childTitle,close);childTools=node('div');childTools.className='invoice-action-tools';childStatus=node('p');childStatus.setAttribute('role','status');childBody=node('div');childBody.className='invoice-action-body';child.append(header,childTools,childStatus,childBody);document.body.append(child);
-  child.addEventListener('close',function(){if(childController)childController.abort();if(childFrame)childFrame.src='about:blank';childBody.replaceChildren();if(childRefresh){financialReturnRefresh=true;childRefresh=false;if(modal.open)load(currentPage);}});
+  child.addEventListener('close',function(){if(childController)childController.abort();if(childFrame)childFrame.src='about:blank';childBody.replaceChildren();if(directNoteLaunch){directNoteLaunch=false;var refresh=childRefresh;childRefresh=false;unlockPage();if(refresh)window.location.reload();return;}if(childRefresh){financialReturnRefresh=true;childRefresh=false;if(modal.open)load(currentPage);}});
  }
- if(childController)childController.abort();childController=new AbortController();child.className='client-invoice-action-modal';childTitle.textContent=title;childBody.replaceChildren();childTools.replaceChildren();childStatus.textContent='';childFrame=null;childRefresh=false;if(!child.open)child.showModal();
+ if(childController)childController.abort();childController=new AbortController();child.className='client-invoice-action-modal';childTitle.textContent=title;childBody.replaceChildren();childTools.replaceChildren();childStatus.textContent='';childFrame=null;childRefresh=false;child.querySelector('header button').textContent=directNoteLaunch?'Fechar ×':'Voltar às faturas ×';if(!child.open)child.showModal();
 }
 function tool(label,callback){var button=node('button',label);button.type='button';button.addEventListener('click',callback);childTools.append(button);return button;}
 
@@ -225,8 +225,19 @@ async function calculateInterest(invoice,button,row){
   openChild('Cálculo de juros · Fatura '+(invoice.recibo||invoice.id));childBody.append(cell);button.disabled=false;button.textContent='Ver cálculo';
  }catch(error){if(error.name==='AbortError'||ticket!==generation)return;button.disabled=false;button.textContent='Tentar calcular novamente';var errorLine=node('p',error.message||'Não foi possível calcular.');errorLine.setAttribute('role','alert');button.parentNode.append(errorLine);}
 }
+async function openClientFinancialNote(){
+ directNoteLaunch=true;lockPage();openChild('Nota financeira');childStatus.textContent='Consultando notas…';var signal=childController.signal;
+ try{
+  for(var page=1;page<=1000;page++){
+   var response=await fetch('/admin/addons/busca_inteligente/client_invoices_api.php?'+new URLSearchParams({uuid:uuid,page:page}),{credentials:'same-origin',cache:'no-store',signal:signal});var data=await response.json();if(!response.ok)throw Error(data.error||'Não foi possível consultar as notas.');if(signal.aborted)return;
+   var invoice=data.invoices.find(function(item){return !!item.financial_note;});if(invoice){openFinancialNotes(invoice);return;}
+   if(page>=data.pages)break;
+  }
+  childStatus.textContent='Não há nota financeira em aberto para este cliente.';
+ }catch(error){if(error.name!=='AbortError')childStatus.textContent=error.message;}
+}
 document.addEventListener('click',function(event){var target=event.target.closest('[data-invoices-uuid]');if(!target)return;event.preventDefault();if(!modal)create();uuid=target.dataset.invoicesUuid;caption.textContent='';
  if(activeTrigger)activeTrigger.setAttribute('aria-expanded','false');activeTrigger=target;activeTrigger.setAttribute('aria-expanded','true');
  if(highlightTimer!==null){window.clearTimeout(highlightTimer);highlightTimer=null;}if(selectedCard)selectedCard.classList.remove('invoice-client-selected');selectedCard=target.closest('.client-row');if(selectedCard)selectedCard.classList.add('invoice-client-selected');
- if(!modal.open){centerSelectedCard();lockPage();try{modal.showModal();}catch(error){unlockPage();throw error;}}load(1);});
+ if(target.classList.contains('financial-note-badge')){centerSelectedCard();openClientFinancialNote();return;}if(!modal.open){centerSelectedCard();lockPage();try{modal.showModal();}catch(error){unlockPage();throw error;}}load(1);});
 }());
