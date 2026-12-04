@@ -97,3 +97,5 @@
  .suite-support-navigation .suite-nav-label{display:none}
  .suite-support-navigation .suite-nav-mobile-label{display:block;font-size:10px;line-height:1.2;text-align:center;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 }
+
+@media(max-width:600px){.suite-support-navigation .suite-nav-links>a{min-height:48px;padding:5px 2px;gap:3px}.suite-support-navigation .suite-nav-links>a>i{font-size:16px}.suite-support-navigation .suite-nav-mobile-label{font-size:9px}.suite-support-navigation .suite-nav-links{gap:4px;padding-top:6px}}
