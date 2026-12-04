@@ -113,3 +113,5 @@
  .suite-support-navigation .suite-nav-tools{grid-column:3;grid-row:1}
  .suite-support-navigation .suite-nav-links{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr));padding-top:6px;border-top:1px solid #e2eaf4}
 }
+
+.suite-support-navigation .suite-nav-back{box-sizing:border-box;min-width:40px;min-height:40px;justify-content:center;padding:8px}
