@@ -1752,7 +1752,7 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                                                 <p class='info_add'><b>CPF/CNPJ:</b> <?= $cpf_cnpj_fmt; ?></p>
                                                                 <p class='info_add'><b>Data cadastro:</b> <?= $data_cad_fmt; ?></p>
                                                                 <p class='info_add'><b>Última alteração:</b> <?= $last_update_display; ?><?php if ($last_update_user !== '') { ?> por <span class="last-update-audit-wrap"><a href="#" class="last-update-user-link" onclick="return mkaShowLastUpdateDetails(this);" title="Ver o que foi alterado"><?= htmlspecialchars($last_update_user, ENT_QUOTES, 'UTF-8'); ?></a><span class="last-update-popover" hidden><b>Alterações realizadas</b><br><?= htmlspecialchars($last_update_details !== '' ? $last_update_details : 'Detalhes não registrados para esta alteração.', ENT_QUOTES, 'UTF-8'); ?><br><button type="button" data-client-update-history="<?= htmlspecialchars($uuid_cliente,ENT_QUOTES,'UTF-8'); ?>" class="last-update-history-more" title="Ver histórico completo" aria-label="Ver histórico completo">+</button></span></span><?php } ?></p>
-                                                                <p class='info_add invoice-summary-line'><span><b>Vencimento da fatura:</b> <?= $venc_cliente_fmt; ?></span> <span class='client-cut-day-inline'><b>Dias de corte:</b> <a class="cut-day-link no_print" href="#" onclick="return mkaOpenContentModal('client_cut_day.php?id=<?= urlencode($uuid_cliente); ?>', <?= htmlspecialchars(json_encode('Alterar dia de corte — ' . $nome_cliente), ENT_QUOTES, 'UTF-8'); ?>);" title="Consultar ou alterar os dias de corte"><?= $dias_corte_cliente; ?></a><span class="d-print-inline d-none"><?= $dias_corte_cliente; ?></span></span> <?= $showScore; ?></p>
+                                                                <p class='info_add invoice-summary-line'><span><b>Vencimento da fatura:</b> <?= $venc_cliente_fmt; ?></span> <?= $showScore; ?></p>
                                                                 <p class='info_add'><b>Conta bancária:</b> <?= htmlspecialchars($conta_cliente !== '' ? $conta_cliente : '-', ENT_QUOTES, 'UTF-8'); ?></p>
                                                             </div>
 
@@ -2015,6 +2015,7 @@ if ($observacao == "sim" && !empty($ip_conn[strtolower($login_cliente)])) {
 
                                                                         <b>Plano:</b> <a href="#" onclick="return mkaOpenContentModal('client_plan.php?uuid=<?= rawurlencode((string)$uuid_cliente); ?>', 'Configurações do plano');" title="Consultar configurações e valor do plano"><?= htmlspecialchars((string)$plano_cliente,ENT_QUOTES,'UTF-8'); ?></a>
 							                </p>
+<p class='dados_cliente'><b>Dias de corte:</b> <a class="cut-day-link no_print" href="#" onclick="return mkaOpenContentModal('client_cut_day.php?id=<?= urlencode($uuid_cliente); ?>', <?= htmlspecialchars(json_encode('Alterar dia de corte — ' . $nome_cliente), ENT_QUOTES, 'UTF-8'); ?>);" title="Consultar ou alterar os dias de corte"><?= $dias_corte_cliente; ?></a><span class="d-print-inline d-none"><?= $dias_corte_cliente; ?></span></p>
                                                                     
 
                                                                     
@@ -2047,6 +2048,7 @@ if ($observacao == "sim" && !empty($ip_conn[strtolower($login_cliente)])) {
                                                                         ?>
 
                                                                     </p>
+
                                                                     <div class="connection-actions no_print">
                                                                         <button type="button" class="connection-diagnostic-btn" data-clear-client-mac="<?= htmlspecialchars($login_cliente,ENT_QUOTES,'UTF-8'); ?>">Limpar MAC</button>
 
