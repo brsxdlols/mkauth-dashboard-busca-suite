@@ -116,3 +116,7 @@
 .client-invoices-modal .invoice-number-content{display:inline-flex;align-items:center;gap:7px;line-height:24px}
 .client-invoices-modal .invoice-number-content .invoice-financial-note-label{display:flex;align-items:center;position:static;margin:0;line-height:1;flex:none}
 .client-invoices-modal .invoice-number-content svg{display:block;width:18px;height:18px}
+
+.client-invoices-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.client-invoices-actions .invoice-create-button{margin-right:auto;background:#eaf2ff;border-color:#a6c4ef;color:#194f9a;padding:9px 14px;font:600 15px/1.5 system-ui}
+.client-invoices-actions .invoice-create-button[hidden]{display:none}
