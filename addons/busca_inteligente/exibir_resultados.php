@@ -1516,8 +1516,9 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                 <div class='col-12 col-md-3 client-name-col'>
                     <p class='desativado'>
 
-                        <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                        <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
                     </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                     <p class='final_conn'><b>Desativado em:</b> <?= $data_desativado; ?></p>
                     <?php
@@ -1598,9 +1599,10 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                 ?>
                                     <div class='col-12 col-md-3 client-name-col'>
                                                  <p class='bloqueado'>
-                                            <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                                            <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
 
                                         </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                         <p class='info_add'><b>Bloqueado em:</b> <?= $data_bloq; ?></p>
                                     <?php
@@ -1609,8 +1611,9 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                         <div class='col-12 col-md-3 client-name-col'>
 
                                             <p class='observacao' style='color:#d4a017;'>
-                                                <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                                                <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
                                             </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                             <p class='info_add'><b>Obs será removida em:</b> <?= $obs_data; ?></p>
 
@@ -1619,7 +1622,8 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                         ?>
                                             <div class='col-12 col-md-3 client-name-col'>
 
-                                                <p><a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a></p>
+                                                <p><a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a></p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                             <?php
                                         }
@@ -1702,8 +1706,9 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                                     ?>
                                                         <div class='col-12 col-md-3 client-name-col'>
                                                             <p class='bloqueado'>
-                                                                <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                                                                <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
                                                             </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                                             <p class='final_conn no_print'><b>Caiu em:</b> <?= $final_conn; ?></p>
 
@@ -1714,8 +1719,9 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                                             <div class='col-12 col-md-3 client-name-col'>
 
                                                             <p class='observacao' style='color:#d4a017;'>
-                                                                    <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                                                                    <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
                                                                 </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                                                 <p class='final_conn'><b>Caiu em:</b> <?= $final_conn; ?></p>
 
@@ -1727,8 +1733,9 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                                                 <div class='col-12 col-md-3 client-name-col'>
 
                                                                     <p>
-                                                                        <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><?= $nome_cliente; ?></a>
+                                                                        <a href='../../cliente_det.<?= $links_ext; ?>?uuid=<?= $uuid_cliente; ?>' title='VER CLIENTE: <?= $nome_cliente; ?>'><strong><?= $nome_cliente; ?></strong></a>
                                                                     </p>
+<p class='info_add client-short-name'><b>Nome resumido:</b> <span style="color:blue"><?= htmlspecialchars((string)$nome_cliente_res,ENT_QUOTES,'UTF-8'); ?></span></p>
 
                                                                     <p class='final_conn'><b>Caiu em:</b> <?= $final_conn; ?></p>
                                                             <?php
@@ -1934,10 +1941,7 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
                                                                     }
                                                                 </style>
                                                                 <div class='col-12 col-md-3 client-data-col'>                                                              
-                                                                    <p class='dados_cliente'>
-                                                                    <b>Nome Resumido:</b> <span style="color: blue;"><?= $nome_cliente_res; ?></span>
-
-                                                                    </p>
+                                                                    
                                                                       <p class='dados_cliente'>                                                                   
                                                                         <b>Login:</b> <?= $login_cliente; ?> /
                                                                         <b>Senha:</b> <?= $senha_cliente; ?> 
