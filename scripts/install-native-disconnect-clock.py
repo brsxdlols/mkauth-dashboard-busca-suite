@@ -15,14 +15,30 @@ def atomic(path,data,mode=0o644):
     finally:
         if os.path.exists(name):os.unlink(name)
 
+def resolve_native_entry(admin,candidates):
+    if len(candidates)==1:return candidates[0]
+    if not candidates:raise RuntimeError('Classe nativa ausente; preservada.')
+    manifest=admin.parent/'dados/suite-native-disconnect/manifest.json'
+    if manifest.is_file() and not manifest.is_symlink():
+        meta=json.loads(manifest.read_text())
+        prior=Path(meta.get('entry',''))
+        if prior in candidates and MARKER in prior.read_bytes() and digest(prior)==meta.get('installed_sha256'):return prior
+    configure=admin.parent/'include/configure.php'
+    if not configure.is_file() or configure.is_symlink():raise RuntimeError('Autoload nativo indisponivel; classes preservadas.')
+    code="require "+quoted(configure)+";if(!class_exists('MKAC_FREERADIUS'))exit(2);echo (new ReflectionClass('MKAC_FREERADIUS'))->getFileName();"
+    result=subprocess.run(['php','-r',code],capture_output=True,text=True,timeout=30)
+    name=result.stdout.strip()
+    found=[p for p in candidates if name==str(p) or name.startswith(str(p)+'(')]
+    if result.returncode or len(found)!=1:raise RuntimeError('Autoload nao confirmou uma unica classe nativa; preservadas.')
+    return found[0]
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('admin',type=Path);ap.add_argument('backup',type=Path);ap.add_argument('--dry-run',action='store_true');a=ap.parse_args()
     a.backup.mkdir(parents=True,exist_ok=True);a.backup.chmod(0o700)
     root=Path(__file__).resolve().parent.parent
     candidates=[a.admin.parent/p/'freeradius.class' for p in ('libs','classes')]
     candidates=[p for p in candidates if p.is_file()]
-    if len(candidates)!=1:raise RuntimeError('Classe nativa ausente ou ambigua; preservada.')
-    entry=candidates[0];storage=a.admin.parent/'dados/suite-native-disconnect'
+    entry=resolve_native_entry(a.admin,candidates);storage=a.admin.parent/'dados/suite-native-disconnect'
     manifest=storage/'manifest.json'
     for p in (entry,storage,manifest,a.backup):
         if p.is_symlink() or any(x.is_symlink() for x in p.parents):raise RuntimeError('Caminho simbolico recusado: '+str(p))

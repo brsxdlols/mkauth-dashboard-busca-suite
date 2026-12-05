@@ -59,6 +59,7 @@ jobs:
           php scripts/test-registration-defaults.php
           php scripts/test-billing-navigation.php
           php scripts/test-installation-delete.php
+          python scripts/test-native-disconnect-selection.py
           python scripts/test-native-notification-performance.py
           php scripts/test-native-web-sessions.php
           php scripts/test-web-session-management.php
