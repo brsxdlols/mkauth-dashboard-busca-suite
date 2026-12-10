@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/installations.php';
 require_once __DIR__.'/../shared/support_attendance.php';
@@ -16,5 +18,5 @@ try{
  $in=implode(',',$safe);
  $query=$conn->query("SELECT c.login,c.cli_ativado,c.bloqueado,c.observacao,r.radacctid,r.framedipaddress FROM sis_cliente c LEFT JOIN radacct r ON r.radacctid=(SELECT MAX(a.radacctid) FROM radacct a WHERE a.username=c.login AND a.acctstoptime IS NULL) WHERE ($scope) AND c.login IN ($in)");
  $states=array();while($row=$query->fetch_assoc())$states[$row['login']]=array('online'=>$row['radacctid']!==null,'ip'=>$row['framedipaddress']??'','disabled'=>$row['cli_ativado']==='n','blocked'=>$row['bloqueado']==='sim','observation'=>$row['observacao']==='sim');
- echo json_encode(array('states'=>(object)$states),JSON_INVALID_UTF8_SUBSTITUTE|JSON_UNESCAPED_UNICODE);
+ echo mka_json_response(array('states'=>(object)$states),mka_json_utf8_flag()|JSON_UNESCAPED_UNICODE);
 }catch(Throwable $e){error_log('Live client states: '.$e->getMessage());http_response_code(503);echo '{}';}

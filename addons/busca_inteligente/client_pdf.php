@@ -1,5 +1,4 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 require_once __DIR__ . '/config.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Use o botão Baixar PDF dentro das informações do cliente.'); }
 if (empty($_SESSION['mka_logado']) && empty($_SESSION['MKA_Usuario']) && empty($_SESSION['MM_Usuario'])) { http_response_code(401); exit('Sessão expirada.'); }
@@ -8,7 +7,10 @@ $html = isset($_POST['report_html']) ? (string) $_POST['report_html'] : '';
 if (!preg_match('/^[A-Za-z0-9-]{16,64}$/', $uuid)) { http_response_code(422); exit('Cliente inválido.'); }
 if ($html === '' || strlen($html) > 6 * 1024 * 1024) { http_response_code(422); exit('As informações do cliente não puderam ser preparadas.'); }
 $uuidSql = mysqli_real_escape_string($link, $uuid);
-$result = @mysqli_query($link, "SELECT nome FROM sis_cliente WHERE uuid_cliente='{$uuidSql}' LIMIT 1");
+require_once __DIR__.'/../shared/support_attendance.php';
+$operator=(string)($_SESSION['MKA_Usuario']??($_SESSION['MM_Usuario']??''));
+$scope=mka_attendance_scope($link,$operator);
+$result = @mysqli_query($link, "SELECT c.nome FROM sis_cliente c WHERE c.uuid_cliente='{$uuidSql}' AND ($scope) LIMIT 1");
 if (!$result || !($client = mysqli_fetch_assoc($result))) { http_response_code(404); exit('Cliente não encontrado.'); }
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/[^A-Za-z0-9.:-]/', '', $_SERVER['HTTP_HOST']) : '127.0.0.1';

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 // Included by the authenticated graphs endpoint after its permission/group checks.
 if(!isset($conn,$multi,$grupos)||!$multi||!permissao('perm_numClientes'))return;
 $planCounts=array();
@@ -28,7 +30,7 @@ if($query)while($row=mysqli_fetch_assoc($query))if(isset($monthly[$row['month']]
 <?php }else{ ?><div id="container-rel-cli-planos-1" style="min-height:380px"></div>
 <p style="font-size:12px">Clientes ativos e adicionais vinculados a clientes ativos, nos grupos permitidos ao seu usuário.</p>
 <script>
-Highcharts.chart('mka-multi-client-plans',{chart:{type:'pie',height:380},title:{text:'Planos por Clientes'},credits:{enabled:false},tooltip:{valuePrefix:'',valueDecimals:0,pointFormat:'<b>{point.y} cliente(s)</b> · {point.percentage:.1f}%'},plotOptions:{pie:{showInLegend:true,allowPointSelect:true,dataLabels:{enabled:false}}},series:[{name:'Clientes',colorByPoint:true,data:<?=json_encode($planCounts,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|(defined('JSON_INVALID_UTF8_SUBSTITUTE')?JSON_INVALID_UTF8_SUBSTITUTE:0))?>}]});
+Highcharts.chart('mka-multi-client-plans',{chart:{type:'pie',height:380},title:{text:'Planos por Clientes'},credits:{enabled:false},tooltip:{valuePrefix:'',valueDecimals:0,pointFormat:'<b>{point.y} cliente(s)</b> · {point.percentage:.1f}%'},plotOptions:{pie:{showInLegend:true,allowPointSelect:true,dataLabels:{enabled:false}}},series:[{name:'Clientes',colorByPoint:true,data:<?=mka_json_encode($planCounts,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|(defined('mka_json_utf8_flag()')?mka_json_utf8_flag():0))?>}]});
 </script><?php } ?></div><div class="col-12 col-lg-4"><div id="container-rel-cli-1" style="height:380px"></div></div><div class="col-12 col-lg-4"><div id="container-rel-cli-2" style="height:380px"></div></div></div>
 <p style="font-size:12px">Movimentações: clientes principais cadastrados, reativados e desativados no período, nos grupos permitidos.</p>
 <script>

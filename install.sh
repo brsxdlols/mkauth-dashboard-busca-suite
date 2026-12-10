@@ -454,8 +454,11 @@ python3 "${SCRIPT_DIR}/scripts/install-admin-mobile.py" "${TARGET_ADMIN_DIR}" "$
 sh "${SCRIPT_DIR}/scripts/install-contract-addon.sh" "${BACKUP_DIR}/contracts-addon"
 python3 "${SCRIPT_DIR}/scripts/install-admin-header.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/admin-header"
 python3 "${SCRIPT_DIR}/scripts/install-ramal-api-password.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/ramal-api-password" || echo '[aviso] Protecao da senha do ramal nao aplicada; paginas nativas preservadas.'
+echo '[instalacoes] Restaurando prefixos antigos e validando protecao externa sem alterar o codigo nativo'
 python3 "${SCRIPT_DIR}/scripts/install-installation-delete-guard.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/installation-delete-guard"
 python3 "${SCRIPT_DIR}/scripts/install-client-equipment.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/client-equipment" || echo '[aviso] Equipamentos preservados: consulte a compatibilidade do contrato e do estoque.'
+
+python3 "${SCRIPT_DIR}/scripts/install-json-compat.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/json-compat"
 
 printf '[suite-progress] 14/20\n'
 echo "[etapas] Addons instalados; executando as validacoes finais"

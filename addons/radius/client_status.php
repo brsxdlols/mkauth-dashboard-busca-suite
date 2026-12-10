@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -17,4 +19,4 @@ require __DIR__.'/client_links.php';
 $clients=radius_live_clients($conn,$input['logins'],$full,$groups);
 $statuses=array();
 foreach($clients as $key=>$client)$statuses[$key]=array('disabled'=>$client['disabled'],'blocked'=>$client['blocked'],'missing_pages'=>$client['missing_pages']);
-echo json_encode((object)$statuses,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
+echo mka_json_response((object)$statuses,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());

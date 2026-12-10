@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/support_attendance.php';
 require_once __DIR__.'/../shared/ticket_schedule.php';
@@ -6,7 +8,7 @@ require_once __DIR__.'/../shared/ticket_notes.php';
 require_once __DIR__.'/../shared/ticket_board.php';
 require_once __DIR__.'/../shared/visit_windows.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-function ticket_schedule_reply($status,$data){http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
+function ticket_schedule_reply($status,$data){http_response_code($status);echo mka_json_response($data,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;}
 if(!permissao('perm_chamados'))ticket_schedule_reply(403,array('error'=>'Sem permissão para chamados.'));
 $operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));
 if($operator==='')ticket_schedule_reply(403,array('error'=>'Sessão administrativa necessária.'));

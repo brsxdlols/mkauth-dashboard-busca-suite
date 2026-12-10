@@ -16,29 +16,12 @@ $Manifest = (object) array(
 
 <?php
 
-if(!file_exists(__DIR__."/../../login.hhvm")){
-    $ext_mk = '.php';
-    // VERIFICA SE O USUARIO ESTA LOGADO --------------------------------------------------------------
-    session_name('mka');
-    if (!isset($_SESSION)) session_start();
-    if (!isset($_SESSION['mka_logado'])) exit('Acesso negado... <a href="/admin/login.php">Fazer Login</a>');
-}else{
-    $ext_mk = '.hhvm';
-    if (session_status() === PHP_SESSION_NONE) {
-        $adminSessionCookies = array();
-        foreach (array_keys($_COOKIE) as $cookieName) {
-            if (preg_match('/^_admin-[a-f0-9]{40}-MKA$/D', $cookieName)) $adminSessionCookies[] = $cookieName;
-        }
-        if (count($adminSessionCookies) === 1) session_name($adminSessionCookies[0]);
-        session_start();
-    }
-    if (empty($_SESSION['MKA_Logado']) && empty($_SESSION['MM_Usuario'])) {
-        http_response_code(403);
-        exit('Acesso negado... <a href="/admin/login.hhvm">Fazer Login</a>');
-    }
+require_once __DIR__.'/../shared/admin_session.php';
+$ext_mk=is_file(__DIR__.'/../../login.hhvm')?'.hhvm':'.php';
+if (!mka_admin_session_start() || (empty($_SESSION['MKA_Logado']) && empty($_SESSION['mka_logado']) && empty($_SESSION['MM_Usuario']))) {
+    http_response_code(403);
+    exit('Acesso negado... <a href="/admin/login'.$ext_mk.'">Fazer Login</a>');
 }
-
-
 
 $now = date('Y-m-d');
 

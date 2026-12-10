@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/support_attendance.php';
 require_once __DIR__.'/../shared/installations.php';
@@ -6,7 +8,7 @@ require_once __DIR__.'/../shared/visit_windows.php';
 require_once __DIR__.'/../shared/agenda_settings.php';
 require_once __DIR__.'/../shared/ticket_viability.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-function agenda_reply($status,$data){http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
+function agenda_reply($status,$data){http_response_code($status);echo mka_json_response($data,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;}
 $operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));
 $tickets=permissao('perm_chamados');$installations=permissao('perm_instalacao');$all=permissao('perm_instTodosUsuarios');session_write_close();
 if(!$operator||(!$tickets&&!$installations))agenda_reply(403,array('error'=>'Sem permissão para consultar a agenda.'));

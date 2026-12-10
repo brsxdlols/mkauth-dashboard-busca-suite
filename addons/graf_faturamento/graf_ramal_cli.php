@@ -5,7 +5,9 @@
     EMAIL: meyknho@gmail.com  
     @AJF TELECOM - TODOS DIREITOS RESERVADOS.
 -->
-<?php require_once('config.php'); ?>
+<?php
+require_once __DIR__.'/../shared/json_compat.php';
+ require_once('config.php'); ?>
 
 <!DOCTYPE html>
 <?php
@@ -492,7 +494,7 @@
                 {
                 echo "
                 {
-                    name: ".json_encode($value,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE).",
+                    name: ".mka_json_encode($value,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|mka_json_utf8_flag()).",
                     data: [
                     ";
                         for($i=$per_ini; $i <= $per_meses; $i++){
@@ -558,7 +560,7 @@
                 foreach ($fat_por_ramal_ano as $key => $value) {
                             echo "
                             { 
-                                name: ".json_encode($key,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE).",
+                                name: ".mka_json_encode($key,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|mka_json_utf8_flag()).",
                                 y: $value
                             },
                             
@@ -604,7 +606,7 @@
                 {
                     echo "
                     {
-                    name: ".json_encode($key,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE).",
+                    name: ".mka_json_encode($key,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|mka_json_utf8_flag()).",
                     data: [
                         ";
                         foreach ($fat_por_ramal_ano as $key2 => $value2) 

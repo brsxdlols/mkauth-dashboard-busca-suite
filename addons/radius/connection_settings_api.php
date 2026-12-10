@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';require_once __DIR__.'/../shared/installations.php';require_once __DIR__.'/../shared/support_attendance.php';require_once __DIR__.'/../shared/connection_settings.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-function connection_reply($code,$data){http_response_code($code);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
+function connection_reply($code,$data){http_response_code($code);echo mka_json_response($data,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;}
 $operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));$scope=mka_attendance_scope($conn,$operator);
 $global=$scope==='1=1'&&mka_installation_permission($conn,$operator,'perm_config');$client=$global||mka_installation_permission($conn,$operator,'perm_altcliente');
 if(!$client)connection_reply(403,array('error'=>'Sem permissão para alterar conexões.'));

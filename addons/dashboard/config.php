@@ -9,31 +9,11 @@ include_once('addons.class.php');
 
 $now = date('Y-m-d');
 
-// Fix for MKAUTH 22.02
-if (!file_exists("login.hhvm")) {
-	$ext_mk = '.php';
-
-	// VERIFICA SE O USUARIO ESTA LOGADO --------------------------------------------------------------
-	session_name('mka');
-	if (!isset($_SESSION)) session_start();
-	if (!isset($_SESSION['MKA_Logado'])) exit('Acesso negado... <a href="/admin/login.php">Fazer Login</a>');
-} else {
-	$ext_mk = '.hhvm';
-	// Multiempresas checks permissions before topo.php starts the native session.
-	if (session_status() === PHP_SESSION_NONE) {
-		$adminSessionCookies = array();
-		foreach (array_keys($_COOKIE) as $cookieName) {
-			if (preg_match('/^_admin-[a-f0-9]{40}-MKA$/D', $cookieName)) $adminSessionCookies[] = $cookieName;
-		}
-		// Native MK-AUTH names the admin cookie per installation.
-		// Never select subscriber/public sessions or guess an operator identity.
-		if (count($adminSessionCookies) === 1) session_name($adminSessionCookies[0]);
-		session_start();
-	}
-	if (empty($_SESSION['MKA_Logado']) && empty($_SESSION['MM_Usuario'])) {
-		http_response_code(403);
-		exit('Acesso negado... <a href="/admin/login.hhvm">Fazer Login</a>');
-	}
+require_once __DIR__.'/../shared/admin_session.php';
+$ext_mk=is_file(__DIR__.'/../../login.hhvm')?'.hhvm':'.php';
+if (!mka_admin_session_start() || (empty($_SESSION['MKA_Logado']) && empty($_SESSION['mka_logado']) && empty($_SESSION['MM_Usuario']))) {
+    http_response_code(403);
+    exit('Acesso negado... <a href="/admin/login'.$ext_mk.'">Fazer Login</a>');
 }
 
 // debug($_SESSION);

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/offline-filters.php';
 $requested = isset($_POST['login']) && is_array($_POST['login']) ? $_POST['login'] : array();
@@ -32,5 +34,5 @@ mysqli_close($link);
 <aside class="off-client-panel" aria-label="Clientes selecionados"><header class="off-panel-heading"><span>MONITORAMENTO DE CLIENTES</span><strong>Clientes do mapa</strong><p>Localização e tempo de desconexão</p><button type="button" id="off-map-return">← Voltar ao MK-AUTH</button></header><label for="off-client-search">Buscar por nome ou login</label><input id="off-client-search" type="search" placeholder="Digite nome ou login" autocomplete="off"><div class="off-client-sort" role="group" aria-label="Organizar clientes"><button type="button" id="off-sort-time">Tempo desconectado</button><button type="button" id="off-sort-name">Nome</button><button type="button" id="off-sort-address">Endereço</button></div><div class="off-area-tools"><span id="off-area-status" role="status">Segure Espaço e arraste no mapa para selecionar uma área.</span><button type="button" id="off-area-clear" hidden>Limpar área · Esc</button></div><span id="off-client-count" role="status"></span><div id="off-client-list" tabindex="0" aria-label="Lista de clientes"></div><div id="off-client-details" aria-live="polite"></div></aside>
 <aside class="off-map-caption"><strong>Mapa de clientes</strong><span><?= count($points) ?> com coordenadas válidas</span><small>Verde: online · Vermelho: offline · Cinza: bloqueado</small><button type="button" id="off-map-back">Voltar ao relatório</button></aside>
 <?php if (!$points): ?><p class="off-map-empty" role="status">Selecione clientes no relatório para mostrar nesta tela.</p><?php endif; ?>
-<script type="application/json" id="off-map-data"><?= json_encode($points, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script type="application/json" id="off-map-data"><?= mka_json_encode($points, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|mka_json_utf8_flag()) ?></script>
 <script src="vendor/leaflet.js"></script><script src="offline-map.js?v=20261019-12"></script></body></html>

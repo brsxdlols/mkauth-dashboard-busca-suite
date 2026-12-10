@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/client_action_access.php';
 require_once __DIR__.'/../shared/client_update_audit.php';
@@ -16,4 +18,4 @@ $sql="SELECT usuario,changed_at,detalhes FROM (
  WHERE a.uuid_cliente='$safe' AND NOT(c.last_update <=> a.previous_last_update) AND c.last_update BETWEEN DATE_SUB(a.captured_at,INTERVAL 5 SECOND) AND DATE_ADD(a.captured_at,INTERVAL 5 MINUTE)
 ) h ORDER BY changed_at DESC,captured_at DESC LIMIT 26 OFFSET $offset";
 $q=mysqli_query($conn,$sql);if(!$q){http_response_code(503);exit;}$rows=mysqli_fetch_all($q,MYSQLI_ASSOC);$more=count($rows)>25;if($more)array_pop($rows);
-echo json_encode(array('ok'=>true,'items'=>$rows,'page'=>$page,'more'=>$more,'notice'=>'Histórico capturado pela suíte. Alterações anteriores à captura ou realizadas por outros caminhos podem não estar disponíveis.'),JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
+echo mka_json_response(array('ok'=>true,'items'=>$rows,'page'=>$page,'more'=>$more,'notice'=>'Histórico capturado pela suíte. Alterações anteriores à captura ou realizadas por outros caminhos podem não estar disponíveis.'),JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());

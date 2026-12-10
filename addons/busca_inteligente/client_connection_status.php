@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/support_attendance.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
@@ -15,4 +17,4 @@ $q=$conn->prepare('SELECT radacctid,framedipaddress,nasipaddress,acctstarttime F
 $q->bind_param('s',$login);$q->execute();$session=$q->get_result()->fetch_assoc();$q->close();
 if(!$session)exit(json_encode(array('online'=>false,'checked_at'=>date('c'))));
 $seconds=max(0,time()-strtotime($session['acctstarttime']));$days=floor($seconds/86400);$hours=floor(($seconds%86400)/3600);$minutes=floor(($seconds%3600)/60);
-echo json_encode(array('online'=>true,'session_id'=>(string)$session['radacctid'],'ip'=>$session['framedipaddress'],'nas'=>$session['nasipaddress'],'uptime'=>($days?$days.'d ':'').$hours.'h '.$minutes.'min','checked_at'=>date('c')),JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
+echo mka_json_response(array('online'=>true,'session_id'=>(string)$session['radacctid'],'ip'=>$session['framedipaddress'],'nas'=>$session['nasipaddress'],'uptime'=>($days?$days.'d ':'').$hours.'h '.$minutes.'min','checked_at'=>date('c')),JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());

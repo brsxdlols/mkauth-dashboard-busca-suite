@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 header('Cache-Control: no-store');header('Content-Type: application/json; charset=utf-8');
-function paymentReply($data){echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
+function paymentReply($data){echo mka_json_response($data,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;}
 if (!permissao('perm_titulos')) { http_response_code(403);paymentReply(array('enabled'=>false)); }
 $user=!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??'');
 if ($user==='') {http_response_code(403);paymentReply(array('enabled'=>false));}

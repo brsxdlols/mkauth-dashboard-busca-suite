@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 // Read-only reporting. Keep all values parameterized; identifiers come from this allowlist.
 function rc_h($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 function rc_period($input){
@@ -36,7 +38,7 @@ function rc_pie($values,$title,$details=array()){
  foreach($values as $label=>$count){
   $color=$colors[$i++%count($colors)];$next=$angle+2*M_PI*$count/$total;$pct=100*$count/$total;
   $tooltip=rc_h($label.' · '.$count.' cliente(s) · '.number_format($pct,1,',','.').'%');
-  $payload=rc_h(json_encode(array('label'=>$label,'count'=>$count,'rows'=>$details[$label]??array()),JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE));
+  $payload=rc_h(mka_json_encode(array('label'=>$label,'count'=>$count,'rows'=>$details[$label]??array()),JSON_UNESCAPED_UNICODE|mka_json_utf8_flag()));
   $attr=' data-rc-pie="'.$payload.'"';
   $svg.='<a href="#rc-plan-tables"'.$attr.' aria-label="'.$tooltip.'">';
   if($count==$total)$svg.='<circle cx="120" cy="120" r="110" fill="'.$color.'"><title>'.$tooltip.'</title></circle>';

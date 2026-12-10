@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/json_compat.php';
+
 function mka_connection_settings_options($input){
  $result=array('clear'=>$input['clear']??'none','autoip'=>$input['autoip']??'keep','automac'=>$input['automac']??'keep');
  if(!in_array($result['clear'],array('none','ip','mac','both'),true)||!in_array($result['autoip'],array('keep','sim','nao'),true)||!in_array($result['automac'],array('keep','sim','nao'),true))throw new InvalidArgumentException('Opções inválidas.');
@@ -11,7 +13,7 @@ function mka_connection_settings_rows($db,$scope,$login=null,$lock=false){
 function mka_connection_settings_changed($row,$options){
  return (in_array($options['clear'],array('ip','both'),true)&&trim((string)$row['ip'])!=='')||(in_array($options['clear'],array('mac','both'),true)&&trim((string)$row['mac'])!=='')||($options['autoip']!=='keep'&&$row['autoip']!==$options['autoip'])||($options['automac']!=='keep'&&$row['automac']!==$options['automac']);
 }
-function mka_connection_settings_snapshot($rows){return hash('sha256',json_encode($rows,JSON_INVALID_UTF8_SUBSTITUTE));}
+function mka_connection_settings_snapshot($rows){$json=mka_json_encode($rows,mka_json_utf8_flag());if($json===false)throw new RuntimeException('Nao foi possivel validar o snapshot.');return hash('sha256',$json);}
 function mka_connection_settings_schema($db){
  $db->query("CREATE TABLE IF NOT EXISTS suite_connection_operations(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,operator VARCHAR(64) NOT NULL,request_key VARCHAR(96) NOT NULL,selection VARCHAR(16) NOT NULL,client_login VARCHAR(64) NULL,options_json TEXT NOT NULL,changed_count INT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY once_only(operator,request_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
  $db->query("CREATE TABLE IF NOT EXISTS suite_connection_operation_items(operation_id BIGINT UNSIGNED NOT NULL,client_id INT NOT NULL,login VARCHAR(64) NOT NULL,previous_ip VARCHAR(64) NULL,previous_mac VARCHAR(64) NULL,previous_autoip VARCHAR(8) NULL,previous_automac VARCHAR(8) NULL,PRIMARY KEY(operation_id,client_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/client_action_access.php';
 require_once __DIR__.'/model.php';
@@ -22,7 +24,7 @@ try {
     $conn->begin_transaction();
     try {$state=mka_equipment_state($conn,$client);$conn->commit();}catch(Throwable $e){$conn->rollback();throw $e;}
     $state['csrf']=mka_action_token();$state['ok']=true;
-    echo json_encode($state,JSON_UNESCAPED_UNICODE|(defined('JSON_INVALID_UTF8_SUBSTITUTE')?constant('JSON_INVALID_UTF8_SUBSTITUTE'):0));
+    echo mka_json_response($state,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());
 } catch(InvalidArgumentException $e) {http_response_code(422);echo json_encode(array('error'=>$e->getMessage()),JSON_UNESCAPED_UNICODE);}
 catch(UnexpectedValueException $e) {http_response_code(409);echo json_encode(array('error'=>$e->getMessage()),JSON_UNESCAPED_UNICODE);}
 catch(Throwable $e) {error_log('suite equipment: '.$e->getMessage());http_response_code(503);echo json_encode(array('error'=>'Não foi possível gravar. Nenhuma baixa foi confirmada. Atualize os equipamentos para conferir o saldo.'));}

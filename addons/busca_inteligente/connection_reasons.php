@@ -1,9 +1,11 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/installations.php';
 require_once __DIR__.'/../shared/session_termination.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store, private');
-function termination_reply($status,$data){http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
+function termination_reply($status,$data){http_response_code($status);echo mka_json_response($data,JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;}
 if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET')termination_reply(405,array('error'=>'Método não permitido.'));
 $operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));
 if(!mka_installation_permission($conn,$operator,'perm_logcliente'))termination_reply(403,array('error'=>'Sem permissão para consultar conexões.'));

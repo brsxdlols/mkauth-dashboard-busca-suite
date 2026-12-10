@@ -544,6 +544,7 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
     //$username_on = "";
 
     $partes = explode("+", $busca);
+    $partes = array_pad($partes, 3, '');
 
     //sizeof($partes);
     if (isset($partes[0]) && isset($partes[1]) && isset($partes[2])) {
@@ -989,7 +990,7 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
         $result = mka_perf_query($link, "$query_ok", 'list-total');
         $result_limit = mka_perf_query($link, "$query_ok LIMIT $inicio,$registros_por_pagina", 'list-page');
         include('exibir_resultados.php');
-    } else if ($partes[0] != '' && strtolower($partes[1] == 'desativado')) {
+    } else if ($partes[0] != '' && strtolower($partes[1]) === 'desativado') {
         $query_ok = "$query_default
             c.cli_ativado LIKE 'n' AND
             (c.nome LIKE '%$string_nome%' OR
@@ -1003,7 +1004,7 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
         $result = mka_perf_query($link, "$query_ok", 'list-total');
         $result_limit = mka_perf_query($link, "$query_ok LIMIT $inicio,$registros_por_pagina", 'list-page');
         include('exibir_resultados.php');
-    } else if (strtolower($partes[2] == 'desativado')) {
+    } else if (strtolower($partes[2]) === 'desativado') {
         $query_ok = "$query_default
             c.nome LIKE '%$string_nome%' AND 
             c.cli_ativado LIKE 'n' AND
@@ -1192,7 +1193,7 @@ if (mka_suite_get_layout_mode(isset($link) ? $link : null) === 'legado') {
 <script src="../shared/radius_modal.js?v=20261006"></script>
     <script src="../../menu.js.<?= $links_ext; ?>"></script>
 
-<?php include('../../rodape.php'); mka_perf_emit(); ?>
+<?php if (is_file(__DIR__.'/../../rodape.php')) include(__DIR__.'/../../rodape.php'); mka_perf_emit(); ?>
 <link rel="stylesheet" href="../shared/map_monitor.css?v=20261202-1">
 <script src="../shared/map_monitor.js?v=20261202-1"></script>
 <script src="../shared/search_client_modals.js?v=20261014-12" data-report-url="../../relatorios_u.<?= htmlspecialchars($links_ext, ENT_QUOTES, 'UTF-8'); ?>"></script>

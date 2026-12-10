@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../shared/json_compat.php';
+
 require __DIR__.'/../shared/notification_bootstrap.php';
 if (!permissao('perm_clientes')) { http_response_code(403); exit('Sem permissão.'); }
 $login = trim((string)($_GET['login'] ?? ''));
@@ -43,7 +45,7 @@ if (isset($_GET['data'])) {
         $current=$login!=='' ? radius_current_state($conn,$login,$clients[strtolower(trim($login))] ?? array()) : null;
     $range=radius_log_range(array_column($data['entries'],'line'));
     if($login!==''){$rows=radius_monitor_events($conn,$current,$rows,$history);if($history){$history['row']=null;$history['note']='Últimos 5 eventos do login; conexão, desconexão e tentativas de autenticação.';}}
-    echo json_encode(array('current'=>$current,'log_range'=>$range,'rows'=>$rows,'history'=>$history,'error'=>$data['error'],'updated_at'=>$data['updated_at']),JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
+    echo mka_json_response(array('current'=>$current,'log_range'=>$range,'rows'=>$rows,'history'=>$history,'error'=>$data['error'],'updated_at'=>$data['updated_at']),JSON_UNESCAPED_UNICODE|mka_json_utf8_flag());exit;
 }
 ?>
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Log RADIUS</title>
