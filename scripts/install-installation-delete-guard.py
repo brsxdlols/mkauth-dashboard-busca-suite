@@ -37,14 +37,27 @@ def external_config(raw,helper):
  outside=clean
  for section in sections:
   outside=outside.replace(section,b'')
-  if b'auto_prepend_file' in section and not any(name in section for name in (b'ramal_det',b'pgcorte',b'executar_login|logout',b'hotsite_layout')):
+  if (b'auto_prepend_file' in section or b'PHP_VALUE' in section) and not any(name in section for name in (b'ramal_det',b'pgcorte',b'executar_login|logout',b'hotsite_layout')):
    raise RuntimeError('Prepend personalizado; protecao externa nao aplicada.')
- if re.search(rb'(?mi)^\s*(?:php_value|php_admin_value|SetEnv).*auto_prepend_file',outside):raise RuntimeError('Prepend global personalizado; preservado.')
+ if re.search(rb'(?mi)^\s*(?:(?:php_value|php_admin_value)\s+auto_prepend_file\b|SetEnv\s+PHP_VALUE\b)',outside):raise RuntimeError('Prepend global personalizado; preservado.')
  block=START+b'\n<FilesMatch "^executar_instalacao\\.(?:hhvm|php)$">\n'
  block+=('SetEnv PHP_VALUE \"auto_prepend_file='+str(helper)+'\"\n').encode()
  for module in ('php5_module','php7_module','php8_module','php_module'):
   block+=('<IfModule '+module+'>\nphp_value auto_prepend_file "'+str(helper)+'"\n</IfModule>\n').encode()
  return clean.rstrip(b'\r\n')+b'\n'+block+b'</FilesMatch>\n'+END+b'\n'
+
+def check_existing_prepend(admin,helper):
+ directory=pathlib.Path(tempfile.mkdtemp(prefix='.suite-prepend-check-',dir=str(admin)))
+ try:
+  os.chmod(directory,0o755);fixture=directory/'executar_instalacao.hhvm'
+  fixture.write_bytes(b'<?php echo "mka-prepend-check:".base64_encode(ini_get("auto_prepend_file"));');os.chmod(fixture,0o644)
+  with urllib.request.urlopen('http://127.0.0.1/admin/'+directory.name+'/executar_instalacao.hhvm',timeout=10) as response:body=response.read(4096)
+  import base64
+  if not body.startswith(b'mka-prepend-check:'):raise RuntimeError('Prepend existente nao pode ser auditado; configuracao preservada.')
+  current=base64.b64decode(body[len(b'mka-prepend-check:'):],validate=True).decode()
+  if current not in ('','none',str(helper)):raise RuntimeError('Prepend herdado personalizado; configuracao preservada.')
+ finally:
+  (directory/'executar_instalacao.hhvm').unlink();directory.rmdir()
 
 def probe(admin):
  # Harmless fixture: verify the HTTP handler and scope without invoking a vendor action.
@@ -85,8 +98,9 @@ def install(admin,backup,verify_http=None):
  ht=admin/'.htaccess'
  if ht.is_symlink():raise RuntimeError('Configuracao Apache simbolica; preservada.')
  before=ht.read_bytes() if ht.exists() else None
- replace(ht,external_config(before or b'',helper),backup)
  if verify_http is None:verify_http=str(admin)=='/opt/mk-auth/admin'
+ if verify_http:check_existing_prepend(admin,helper)
+ replace(ht,external_config(before or b'',helper),backup)
  if verify_http:
   try:probe(admin)
   except Exception:

@@ -21,14 +21,14 @@ class Tests(unittest.TestCase):
    (a/'addons/shared/installation_delete_guard.php').write_text('<?php')
    native=b'<?php eval(base64_decode(""));';target=a/'executar_instalacao.hhvm';target.write_bytes(m.V1+native[5:])
    original=b'# existing apache configuration\n';(a/'.htaccess').write_bytes(original)
-   with mock.patch.object(m.subprocess,'run'),mock.patch.object(m,'probe',side_effect=RuntimeError('HTTP failed')):
+   with mock.patch.object(m.subprocess,'run'),mock.patch.object(m,'check_existing_prepend'),mock.patch.object(m,'probe',side_effect=RuntimeError('HTTP failed')):
     self.assertRaises(RuntimeError,m.install,a,b/'backup',True)
    self.assertEqual(target.read_bytes(),native);self.assertEqual((a/'.htaccess').read_bytes(),original)
  def test_unknown_prefix(self):
   raw=b'<?php '+m.MARKER+b' unknown';self.assertRaises(RuntimeError,m.recover,raw)
  def test_unknown_native_suffix(self):self.assertRaises(RuntimeError,m.recover,m.V1+b'other vendor code')
  def test_custom_prepend_preserved(self):
-  for raw in (b'php_value auto_prepend_file custom.php',b'<FilesMatch ".*">\nphp_value auto_prepend_file custom.php\n</FilesMatch>'):
+  for raw in (b'SetEnv PHP_VALUE \"session.gc_maxlifetime=9999\"',b'php_value auto_prepend_file custom.php',b'<FilesMatch ".*">\nphp_value auto_prepend_file custom.php\n</FilesMatch>'):
    self.assertRaises(RuntimeError,m.external_config,raw,'/guard.php')
  def test_other_scopes_preserved(self):
   raw=b'<Files "ramal_det.hhvm">\nphp_value auto_prepend_file other.php\n</Files>\n'
