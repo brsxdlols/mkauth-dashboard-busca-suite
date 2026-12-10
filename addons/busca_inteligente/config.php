@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../shared/admin_session.php';
+mka_admin_session_preflight();
+
 if (!defined('VERSAO2UPDATE') && is_file('/opt/mk-auth/include/configure.php')) {
     require_once '/opt/mk-auth/include/configure.php';
 }
@@ -16,7 +19,6 @@ $Manifest = (object) array(
 
 <?php
 
-require_once __DIR__.'/../shared/admin_session.php';
 $ext_mk=is_file(__DIR__.'/../../login.hhvm')?'.hhvm':'.php';
 if (!mka_admin_session_start() || (empty($_SESSION['MKA_Logado']) && empty($_SESSION['mka_logado']) && empty($_SESSION['MM_Usuario']))) {
     http_response_code(403);

@@ -45,7 +45,7 @@ jobs:
           python scripts/test-installation-delete-guard.py
           python scripts/test-json-migration.py
           php scripts/test-json-compat.php addons/shared/json_compat.php
-          for case in absent ambiguous subscriber invalid; do php scripts/test-admin-session.php addons/shared/admin_session.php "$case"; done
+          for case in absent ambiguous subscriber invalid valid_preflight; do php scripts/test-admin-session.php addons/shared/admin_session.php "$case"; done
           python scripts/test-performance-apparmor.py
           python scripts/test-unblock-cron.py
           python scripts/test-offline-install-config.py
