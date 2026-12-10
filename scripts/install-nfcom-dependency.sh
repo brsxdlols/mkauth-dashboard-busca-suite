@@ -18,5 +18,11 @@ if ! sh "$backup/install-all.sh" > "$backup/install.log" 2>&1; then
   echo "[erro] Pacote NFCOM/DICI/Trafego nao concluido; consulte $backup/install.log. Os backups oficiais foram preservados." >&2
   exit 1
 fi
+version="$(tr -d '\r\n' < "$admin/addons/gerador_nf_dici/.installed-version")"
+for required in print_xml.php nfcom_xml_render.php nfcom_pagination.php print/nota.html print/topo.html; do
+  test -s "$admin/addons/gerador_nf_dici/$required" || { echo "[erro] Pacote NFCOM XML incompleto: $required" >&2; exit 1; }
+done
+printf '%s\n' "$version" > "$backup/nfcom-installed-version"
+echo "[nfcom] Versao confirmada: $version; DANFE-COM XML no servidor e PDF na listagem."
 python3 "$(dirname "${BASH_SOURCE[0]}")/install-nfcom-menu.py" "$admin"
 echo "[nfcom] NFCOM, DICI e Relatorio de Trafego instalados. Log: $backup/install.log"
