@@ -21,3 +21,9 @@ body.rc-body #container-sistema{min-width:0;grid-template-columns:15px minmax(0,
 .rc-event-number{display:inline-block;font-size:11px;font-weight:700;background:#edf3fb;color:#486787;border-radius:6px;padding:2px 7px;margin-right:8px}.rc-main a,.rc-main a *{text-decoration:none!important}.rc-main .rc-client-name{color:#183b63}.rc-main .rc-client-name:hover{color:#1768e0}@media(max-width:600px){.rc-event-number{display:block;width:max-content;margin-bottom:8px}}
 
 .rc-main .rc-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}.rc-heading>div:first-child{grid-column:2;text-align:center;min-width:0}.rc-heading>.rc-tools{grid-column:3;justify-self:end;justify-content:flex-end}@media(max-width:600px){.rc-main .rc-heading{grid-template-columns:minmax(0,1fr);gap:12px}.rc-heading>div:first-child{grid-column:1;width:100%}.rc-heading>.rc-tools{grid-column:1;width:100%;justify-content:flex-end}.rc-heading h1{overflow-wrap:anywhere}}
+
+/* Keep filter actions aligned across report tabs and narrow screens. */
+.rc-main .rc-filters>button,.rc-main .rc-filters>.rc-clear{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 14px;font:inherit;line-height:1.5;white-space:nowrap;flex-shrink:0}
+.rc-main .rc-filters>.rc-clear{border:1px solid #cbdaf0;border-radius:9px;background:#f7f9fc;color:#245681;cursor:pointer}
+.rc-main .rc-filters>.rc-clear:hover{background:#eaf1fb;border-color:#9ebbe3}
+@media(max-width:600px){.rc-main .rc-filters>button,.rc-main .rc-filters>.rc-clear{flex:1}}
