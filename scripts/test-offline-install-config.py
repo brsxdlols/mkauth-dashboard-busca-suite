@@ -10,7 +10,7 @@ block=shell[start:end]
 with tempfile.TemporaryDirectory(prefix='mka-offline-install-')as tmp:
  root=Path(tmp);package=root/'package';target=root/'admin/addons';backup=root/'backup'
  (backup/'addons').mkdir(parents=True)
- (package/'scripts').mkdir()
+ (package/'scripts').mkdir(parents=True)
  (package/'scripts/install-art-pdf.sh').write_text('#!/bin/sh\nexit 0\n')
  for name in ['rel_clientes','graf_faturamento','rel_cli_offline','clientes_score','rel_plano','rel_bloqueados','rel_desativados']:
   d=package/'addons'/name;d.mkdir(parents=True);(d/'index.php').write_text('<?php // fixture')
