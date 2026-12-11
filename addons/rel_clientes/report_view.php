@@ -3,10 +3,10 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ativações e Cancelamentos · MK-AUTH</title>
 <link rel="stylesheet" href="/admin/estilos/mk-auth.css"><link rel="stylesheet" href="/admin/estilos/font-awesome.css">
 <script src="/admin/scripts/jquery.js"></script><script src="/admin/scripts/mk-auth.js"></script>
-<link rel="stylesheet" href="report.css?v=20261118-2"></head>
+<link rel="stylesheet" href="report.css?v=20261118-2"><style>.rc-tools{display:flex;gap:8px;flex-wrap:wrap}.rc-main .rc-art-download{display:inline-flex;align-items:center;padding:9px 14px;border-radius:8px;background:#1265df;color:#fff;font-weight:600;white-space:nowrap}.rc-main .rc-art-download:hover{background:#084eb6}</style></head>
 <body class="rc-body"><?php include __DIR__.'/../../topo.php'; ?>
 <main class="rc-main">
-<header class="rc-heading"><div><span class="rc-eyebrow">GESTÃO DE CLIENTES</span><h1>Ativações e Cancelamentos</h1><p>Ativações, cancelamentos e distribuição dos planos em um só lugar.</p></div><div class="rc-tools"><button type="button" id="rc-print">Imprimir</button></div></header>
+<header class="rc-heading"><div><span class="rc-eyebrow">GESTÃO DE CLIENTES</span><h1>Ativações e Cancelamentos</h1><p>Ativações, cancelamentos e distribuição dos planos em um só lugar.</p></div><div class="rc-tools"><?php if($rcTab!=='planos'): ?><a class="rc-art-download" href="art_trt_pdf.php<?=rc_h(rc_url(array('tipo'=>'instalacao','valor'=>$rcTab==='segmentos'?$value:'')))?>" title="Instalações do período selecionado, no modelo para ART/TRT">Baixar PDF ART/TRT</a><?php endif; ?><button type="button" id="rc-print">Imprimir</button></div></header>
 <nav class="rc-tabs" aria-label="Relatórios"><?php foreach(array('movimentos'=>array('index.php','Movimentações'),'planos'=>array('cli_planos.php','Planos'),'segmentos'=>array('cli_filtro.php','Por região e equipe')) as $key=>$tab): ?><a class="<?=$rcTab===$key?'is-active':''?>" href="<?=rc_h($tab[0].rc_url(array('pagina'=>1)))?>" <?=$rcTab===$key?'aria-current="page"':''?>><?=rc_h($tab[1])?></a><?php endforeach; ?></nav>
 <?php if($problem): ?><p class="rc-error" role="alert"><?=rc_h($problem)?></p><?php else: ?>
 <?php if($rcTab!=='planos'): ?>

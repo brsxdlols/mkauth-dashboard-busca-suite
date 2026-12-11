@@ -255,6 +255,8 @@ for report_file in rel_cli_offline/config.php rel_cli_offline/offline-filters.ph
   test -s "${TARGET_ADDONS_DIR}/${report_file}"
   lint_file "${TARGET_ADDONS_DIR}/${report_file}"
 done
+bash "${SCRIPT_DIR}/scripts/install-art-pdf.sh"
+
 echo '[relatorios] Clientes offline atualizado e Clientes desativados instalados junto da suite.'
 python3 "${SCRIPT_DIR}/scripts/install-report-menus.py" "${TARGET_ADMIN_DIR}"
 # Grant only the web user's read access to the RADIUS log, including rotation.
