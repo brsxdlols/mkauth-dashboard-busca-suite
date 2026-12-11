@@ -1,4 +1,9 @@
 <?php
+// Keep native authentication, with the minimal API configuration.
+define('MKA_ADMIN_LIGHTWEIGHT_API',true);
+// Covers already-open tabs that still run the previous polling assets.
+define('MKA_AUTOMATIC_LEGACY_READ',true);
+define('MKA_ADMIN_API_TOKEN','suite_time_csrf');
 require __DIR__.'/../shared/notification_bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
 $allowed=permissao('perm_config');

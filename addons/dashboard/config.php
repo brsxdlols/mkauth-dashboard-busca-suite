@@ -43,25 +43,8 @@ if (isset($_SESSION['MM_Usuario'])) {
 
 
 
-function permissao($permissao)
-{
-	$link2 = mysqli_connect("127.0.0.1", "root", "vertrigo", "mkradius");
-
-	$usuario_logado = $_SESSION['MKA_Usuario'] == '' ? $_SESSION['MM_Usuario'] : $_SESSION['MKA_Usuario'];
-
-	$query_permissao = mysqli_query($link2, "SELECT usuario FROM sis_perm WHERE nome LIKE '$permissao' AND usuario LIKE '$usuario_logado' AND permissao LIKE 'sim'");
-
-	if ($query_permissao) {
-
-		$liberar_permissao = mysqli_num_rows($query_permissao);
-		if ($liberar_permissao >= 1) {
-			$ok = true;
-		} else {
-			$ok = false;
-		}
-	}
-	return $ok;
-}
+require_once __DIR__.'/../shared/api_permissions.php';
+function permissao($permission){global $conn;$actor=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));return mka_api_permission($conn,$actor,$permission);}
 
 
 function debug($pre)
@@ -83,10 +66,11 @@ $data_atual = date('Y-m-d H:i:s');
 $nova_data_1 = date('Y-m-d H:i:s', strtotime('+1 days', strtotime($data_atual)));
 $nova_data_5 = date('Y-m-d H:i:s', strtotime('+5 days', strtotime($data_atual)));
 
-$usuario_logado = $_SESSION['MKA_Usuario'] == '' ? $_SESSION['MM_Usuario'] : $_SESSION['MKA_Usuario'];
+$usuario_logado = !empty($_SESSION['MKA_Usuario']) ? $_SESSION['MKA_Usuario'] : ($_SESSION['MM_Usuario'] ?? '');
 
+$usuario = array(); $usuario_id = array();
 $query_ler_usuarios = mysqli_query($conn, "SELECT idacesso, login FROM sis_acesso");
-while ($user = mysqli_fetch_array($query_ler_usuarios)) {
+while ($query_ler_usuarios && ($user = mysqli_fetch_array($query_ler_usuarios))) {
 	$usuario[$user['login']] = $user['idacesso'];
 	$usuario_id[$user['idacesso']] = $user['login'];
 }

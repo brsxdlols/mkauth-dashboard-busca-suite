@@ -1,11 +1,9 @@
-(function(){'use strict';var input=document.querySelector('[data-client-suggestions]');if(!input)return;var list=document.getElementById(input.getAttribute('list')),timer,controller,sequence=0;if(!list)return;
-// Submit from the mobile keyboard even while native datalist suggestions are open.
+(function(){'use strict';if(window.mkaSuggestionsLoaded)return;window.mkaSuggestionsLoaded=true;const input=document.querySelector('[data-client-suggestions]');if(!input)return;const list=document.getElementById(input.getAttribute('list'));if(!list)return;
+let timer,sequence=0,job=null;
+function withPolling(callback){if(window.MkaPolling){callback(window.MkaPolling);return;}window.addEventListener('mka-polling-ready',()=>callback(window.MkaPolling),{once:true});if(!document.getElementById('mka-poll-runtime')){const script=document.createElement('script');script.id='mka-poll-runtime';script.src='/admin/addons/shared/polling.js?v=20261211-perf1';document.head.append(script);}}
 input.setAttribute('enterkeyhint','search');
-input.addEventListener('keydown',function(event){
- if(event.key!=='Enter'||event.isComposing||!input.form)return;
- event.preventDefault();event.stopImmediatePropagation();
- clearTimeout(timer);sequence++;if(controller)controller.abort();
- if(input.form.requestSubmit)input.form.requestSubmit();else HTMLFormElement.prototype.submit.call(input.form);
-},true);
-input.addEventListener('input',function(){clearTimeout(timer);sequence++;if(controller)controller.abort();list.replaceChildren();var term=input.value.trim(),ticket=sequence;if(term.length<2||term.length>120)return;timer=setTimeout(async function(){controller=new AbortController();try{var response=await fetch('/admin/addons/dashboard/client_suggestions.php?q='+encodeURIComponent(term),{credentials:'same-origin',cache:'no-store',signal:controller.signal});if(!response.ok)return;var data=await response.json();if(ticket!==sequence)return;(data.clients||[]).forEach(function(client){var option=document.createElement('option');option.value=client.nome;option.label=client.login;list.append(option);});}catch(e){}},250);});
-window.addEventListener('pagehide',function(){clearTimeout(timer);if(controller)controller.abort();});}());
+input.addEventListener('keydown',event=>{if(event.key!=='Enter'||event.isComposing||!input.form)return;event.preventDefault();event.stopImmediatePropagation();clearTimeout(timer);sequence++;if(input.form.requestSubmit)input.form.requestSubmit();else HTMLFormElement.prototype.submit.call(input.form);},true);
+withPolling(polling=>{job=polling.register('client-suggestions',{passive:true,share:false,interval:2000,active:()=>{const term=input.value.trim();return term.length>=2&&term.length<=120;},run:async({json})=>{const ticket=sequence,term=input.value.trim();return {ticket,data:await json('/admin/addons/dashboard/client_suggestions.php?q='+encodeURIComponent(term))};},onData:result=>{if(result.ticket!==sequence)return;list.replaceChildren();for(const client of result.data.clients||[]){const option=document.createElement('option');option.value=client.nome;option.label=client.login;list.append(option);}}});});
+input.addEventListener('input',()=>{clearTimeout(timer);sequence++;list.replaceChildren();const term=input.value.trim();if(term.length<2||term.length>120)return;timer=setTimeout(()=>{if(job)job.trigger();},250);});
+window.addEventListener('pagehide',()=>{clearTimeout(timer);sequence++;});
+})();

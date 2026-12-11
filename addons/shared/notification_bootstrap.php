@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/automatic_request_gate.php';
+mka_auto_request_enter();
 if(!defined('KEY2PROVEDOR')&&is_file('/opt/mk-auth/include/configure.php'))require_once '/opt/mk-auth/include/configure.php';
 if(!defined('MKA_ADMIN_JSON_REQUEST'))define('MKA_ADMIN_JSON_REQUEST',true);
 require_once __DIR__.'/admin_session.php';
@@ -18,7 +20,8 @@ if (!mka_admin_session_start()) {
 if (empty($_SESSION['MKA_Logado']) && empty($_SESSION['MM_Usuario'])) {
     ob_end_clean(); mka_admin_session_failure('native_auth_missing');
 }
-require __DIR__.'/../dashboard/config.php';
+if(defined('MKA_ADMIN_LIGHTWEIGHT_API')&&MKA_ADMIN_LIGHTWEIGHT_API){if(!defined('MKA_ADMIN_NATIVE_API_AUTHENTICATED'))define('MKA_ADMIN_NATIVE_API_AUTHENTICATED',true);require_once __DIR__.'/api_session.php';mka_api_session_finalize();require __DIR__.'/api_database.php';}
+else require __DIR__.'/../dashboard/config.php';
 ob_end_clean();
 http_response_code(200);
 chdir($notificationCwd);

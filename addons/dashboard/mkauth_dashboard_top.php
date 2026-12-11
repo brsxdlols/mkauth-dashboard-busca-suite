@@ -278,7 +278,7 @@ function dashboardMobileMenuToggle(event) {
 </nav>
 <script src="../../menu.js<?php echo $ext_mk; ?>" defer></script>
 <script>window.mkaAdminHeaderInitialCounts = <?php echo json_encode($dashTopSessionCounts); ?>;</script>
-<script src="/admin/addons/shared/admin_header.js?v=20261127-1"></script>
+<script src="/admin/addons/shared/admin_header.js?v=20261211-perf1"></script>
 <script>
 jQuery(function($){
     $('#systopo').removeClass('is-invisible').css('visibility','visible');

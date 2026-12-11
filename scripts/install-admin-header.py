@@ -3,7 +3,7 @@
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path
 START=b'/* MKA-ADMIN-HEADER-START */';END=b'/* MKA-ADMIN-HEADER-END */'
-BLOCK=START+b"\n;(function(){if(window.mkaAdminHeaderLoader==='20261127-1')return;window.mkaAdminHeaderLoader='20261127-1';var s=document.createElement('script');s.src='/admin/addons/shared/admin_header.js?v=20261127-1';document.head.appendChild(s);})();\n"+END+b'\n'
+BLOCK=START+b"\n;(function(){if(window.mkaAdminHeaderLoader==='20261211-perf1')return;window.mkaAdminHeaderLoader='20261211-perf1';var s=document.createElement('script');s.src='/admin/addons/shared/admin_header.js?v=20261211-perf1';document.head.appendChild(s);})();\n"+END+b'\n'
 HOME_START=b'# BEGIN MKA-DASHBOARD-HOME';HOME_END=b'# END MKA-DASHBOARD-HOME'
 HOME_BLOCK=b'# BEGIN MKA-DASHBOARD-HOME\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$\nRewriteRule ^addons/(?:dashboard(?:-legado)?|busca_inteligente(?:-legado)?|rel_(?:clientes|caixa|plano|bloqueados|desativados|cli_offline)|clientes_score|graf_faturamento)/login\\.(php|hhvm)$ /admin/login.$1 [R=302,L,NE]\nRewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$\nRewriteRule ^(?:index\\.(?:php|hhvm))?$ /admin/addons/dashboard/ [R=302,L,NE]\n</IfModule>\n# END MKA-DASHBOARD-HOME\n'
 

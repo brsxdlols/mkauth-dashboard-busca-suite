@@ -1,4 +1,9 @@
 <?php
+// Keep native authentication, with the minimal API configuration.
+define('MKA_ADMIN_LIGHTWEIGHT_API',true);
+// Covers already-open tabs that still run the previous polling assets.
+define('MKA_AUTOMATIC_LEGACY_READ',true);
+define('MKA_ADMIN_API_TOKEN','suite_visit_reminders_csrf');
 require_once __DIR__.'/../shared/json_compat.php';
 
 require __DIR__.'/../shared/notification_bootstrap.php';
@@ -30,5 +35,7 @@ try {
         if(($kind!=='ticket'&&$kind!=='installation')||($kind==='ticket'&&!$tickets)||($kind==='installation'&&!$installations))visit_reminder_reply(403,array('error'=>'Sem permissão para estes lembretes.'));
         visit_reminder_reply(200,array('settings'=>mka_visit_reminder_preferences($conn,$operator,$kind),'csrf'=>$csrf));
     }
-    visit_reminder_reply(200,array('events'=>mka_visit_reminders_collect($conn,$operator,$tickets,$installations,$all),'csrf'=>$csrf));
+    $checkedAt=time();
+    $since=filter_var($_GET['since']??null,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>1)));
+    visit_reminder_reply(200,array('events'=>mka_visit_reminders_collect($conn,$operator,$tickets,$installations,$all,date('Y-m-d H:i:s',$checkedAt),$since===false?null:$since),'csrf'=>$csrf,'checked_at'=>$checkedAt));
 }catch(Throwable $e){visit_reminder_reply(503,array('error'=>'Não foi possível consultar os avisos de visita.'));}

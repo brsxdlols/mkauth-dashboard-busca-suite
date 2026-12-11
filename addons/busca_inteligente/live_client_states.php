@@ -1,11 +1,15 @@
 <?php
+define('MKA_ADMIN_LIGHTWEIGHT_API',true);
+// Covers already-open tabs that still run the previous polling assets.
+define('MKA_AUTOMATIC_LEGACY_READ',true);
+define('MKA_AUTOMATIC_READONLY_POST',true);
 require_once __DIR__.'/../shared/json_compat.php';
 
 require __DIR__.'/../shared/notification_bootstrap.php';
 require_once __DIR__.'/../shared/installations.php';
 require_once __DIR__.'/../shared/support_attendance.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-$operator=(string)($_SESSION['MKA_Usuario']??$_SESSION['MM_Usuario']??'');
+$operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_SESSION['MM_Usuario']??''));
 if(!mka_installation_permission($conn,$operator,'perm_clientes')){http_response_code(403);exit('{}');}
 if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){http_response_code(405);exit('{}');}
 $input=json_decode(file_get_contents('php://input',false,null,0,20000),true);

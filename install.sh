@@ -348,6 +348,7 @@ lint_file "${TARGET_ADDONS_DIR}/busca_inteligente/invoice_notes_api.php"
 lint_file "${TARGET_ADDONS_DIR}/shared/client_invoices.php"
 lint_file "${TARGET_ADDONS_DIR}/busca_inteligente/client_invoices_api.php"
 lint_file "${TARGET_ADDONS_DIR}/shared/layout_mode.php"
+php "${SCRIPT_DIR}/scripts/migrate-layout-schema.php" "${TARGET_ADDONS_DIR}/shared/layout_mode.php" "${BACKUP_DIR}/layout-schema-v2"
 lint_file "${TARGET_ADDONS_DIR}/shared/installations.php"
 lint_file "${TARGET_ADDONS_DIR}/shared/client_support.php"
 lint_file "${TARGET_ADDONS_DIR}/busca_inteligente/client_support_api.php"
@@ -455,6 +456,7 @@ else
 fi
 echo '[limpeza] Instalando limpeza e rotacao dos logs PHP'
 python3 "${SCRIPT_DIR}/scripts/install-cleanup.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/cleanup"
+python3 "${SCRIPT_DIR}/scripts/install-preflight-audit.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/preflight-audit"
 python3 "${SCRIPT_DIR}/scripts/install-time-monitor.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/time-monitor"
 printf '[suite-progress] 13/20\n'
 python3 "${SCRIPT_DIR}/scripts/install-admin-mobile.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/admin-mobile"

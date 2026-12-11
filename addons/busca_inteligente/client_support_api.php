@@ -1,4 +1,8 @@
 <?php
+// Keep native authentication, with the minimal API configuration.
+define('MKA_ADMIN_LIGHTWEIGHT_API',true);
+// Covers already-open tabs that still run the previous polling assets.
+define('MKA_AUTOMATIC_LEGACY_READ',true);
 require_once __DIR__.'/../shared/json_compat.php';
 
 require __DIR__.'/../shared/notification_bootstrap.php';require_once __DIR__.'/../shared/client_support.php';require_once __DIR__.'/../shared/installations.php';

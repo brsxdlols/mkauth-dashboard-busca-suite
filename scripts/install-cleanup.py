@@ -29,10 +29,19 @@ def put(path, content, mode):
     if stage.exists() or stage.is_symlink():
         raise RuntimeError('Arquivo temporario existente: '+str(stage))
     descriptor = os.open(str(stage), os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode)
-    with os.fdopen(descriptor, 'wb') as stream:
-        stream.write(content)
-    os.chmod(str(stage), mode)
-    os.replace(str(stage), str(path))
+    created = os.fstat(descriptor)
+    try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(content)
+        os.chmod(str(stage), mode)
+        os.replace(str(stage), str(path))
+    finally:
+        # Clean only this invocation's staged inode, never another installer's file.
+        try:
+            current = stage.lstat()
+            if (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino): stage.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def restore(root, backup):

@@ -38,7 +38,7 @@ $now = date('Y-m-d');
 
      
 
-        $usuario_logado = $_SESSION['MKA_Usuario'] == '' ? $_SESSION['MM_Usuario'] : $_SESSION['MKA_Usuario'];
+        $usuario_logado = !empty($_SESSION['MKA_Usuario']) ? $_SESSION['MKA_Usuario'] : ($_SESSION['MM_Usuario'] ?? '');
 
 		// Fix MK-AUTH versoes antigas
 		if(isset($_SESSION['MM_Usuario'])){

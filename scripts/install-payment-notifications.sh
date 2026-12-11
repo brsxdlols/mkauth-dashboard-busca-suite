@@ -10,6 +10,6 @@ if [ -f "$target" ] && ! grep -q 'mka-payment-notifications' "$target"; then
  printf '\n%s\n' ';(function(){function load(){if(document.getElementById("mka-payment-notifications"))return;var s=document.createElement("script");s.id="mka-payment-notifications";s.src="/admin/addons/shared/payment_notifications.js";document.head.appendChild(s);}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load);else load();})();' >> "$target"
 fi
 if [ -f "$target" ]; then
- sed -i -E 's@/admin/addons/shared/payment_notifications\.js(\?v=[A-Za-z0-9_-]+)?@/admin/addons/shared/payment_notifications.js?v=20261007b@g' "$target"
+ sed -i -E 's@/admin/addons/shared/payment_notifications\.js(\?v=[A-Za-z0-9_-]+)?@/admin/addons/shared/payment_notifications.js?v=20261211-perf1@g' "$target"
 fi
 install -m 0700 "$script_dir/test-payment-notification.php" /root/test-payment-notification.php

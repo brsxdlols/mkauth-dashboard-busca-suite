@@ -45,8 +45,8 @@ if (isset($_SESSION['MM_Usuario'])) {
     
 
     <script src="../../scripts/jquery.js"></script>
-    <script src="../../scripts/mk-auth.js"></script>
-<script src="/admin/addons/shared/visit_reminders.js?v=20261019-1" defer></script>
+    <script src="../../scripts/mk-auth.js?v=20261211-perf1"></script>
+<script src="/admin/addons/shared/visit_reminders.js?v=20261211-perf1" defer></script>
 
     <link href="css/estilo.css" rel="stylesheet" type="text/css" />
 
@@ -1238,109 +1238,8 @@ if (isset($_SESSION['MM_Usuario'])) {
     <div class='container-fluid mka-suite-dashboard-start'>
         <?php
 
-        $query_cria_tabelas = mysqli_query($conn, "CREATE TABLE IF NOT EXISTS dashboard_am_sis_cfg (
-            id int NOT NULL AUTO_INCREMENT,
-            exb_ticket_medio VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_saldo_conta VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_clientes_ramal VARCHAR(1) NOT NULL DEFAULT 'n',
-            exb_balanco_faturamento VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_balanco_clientes VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_balanco_chamados VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_busca_inteligente VARCHAR(1) NOT NULL DEFAULT 's',
-            contabilizar_bloq_offline VARCHAR(1) NOT NULL DEFAULT 's',
-            exb_graficos_em_baixo VARCHAR(1) NOT NULL DEFAULT 'n',
-            tbl_logs_sistema VARCHAR(1) NOT NULL DEFAULT 's',
-            tbl_chamados_abertos VARCHAR(1) NOT NULL DEFAULT 's',
-            tbl_contas_pagar VARCHAR(1) NOT NULL DEFAULT 's',
-            popup_clientes_sessao VARCHAR(1) NOT NULL DEFAULT 'n',
-            popup_clientes_sessao_duracao INT NOT NULL DEFAULT 3,
-            qtd_meses_graficos INT NOT NULL DEFAULT 3,
-            limite_ticket INT NOT NULL DEFAULT 1000,
-            link TEXT,
-            texto TEXT,
-            PRIMARY KEY (id)
-        )");
-
-
-        $query = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'link'");
-
-        if (mysqli_num_rows($query) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-        ADD link TEXT,
-        ADD texto TEXT
-        AFTER limite_ticket");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
-        $query2 = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'contabilizar_bloq_offline'");
-
-        if (mysqli_num_rows($query2) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-            ADD contabilizar_bloq_offline VARCHAR(1) NOT NULL DEFAULT 's',
-            ADD exb_graficos_em_baixo VARCHAR(1) NOT NULL DEFAULT 'n'
-            AFTER exb_busca_inteligente");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
-        $query3 = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'tot_acesso_rapido'");
-
-        if (mysqli_num_rows($query3) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-            ADD tot_acesso_rapido INT NOT NULL DEFAULT '15'
-            AFTER texto");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
-        $query4 = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'exb_clientes_ramal'");
-
-        if (mysqli_num_rows($query4) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-            ADD exb_clientes_ramal VARCHAR(1) NOT NULL DEFAULT 'n'
-            AFTER exb_saldo_conta");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
-        $query5 = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'popup_clientes_sessao'");
-
-        if (mysqli_num_rows($query5) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-            ADD popup_clientes_sessao VARCHAR(1) NOT NULL DEFAULT 'n'
-            AFTER tbl_contas_pagar");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
-        $query5b = mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = 'popup_clientes_sessao_duracao'");
-
-        if (mysqli_num_rows($query5b) == 0) {
-            $query_alterar_table = mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg 
-            ADD popup_clientes_sessao_duracao INT NOT NULL DEFAULT 3
-            AFTER popup_clientes_sessao");
-
-            if (!$query_alterar_table) {
-                echo mysqli_error($conn);
-            }
-        }
-
+        // Schema and initial row are provisioned by the installer, never by a page view.
         $query_atual_cfg = mysqli_query($conn, "SELECT * FROM dashboard_am_sis_cfg");
-        if (mysqli_num_rows($query_atual_cfg) == 0) {
-            $query_cfg_inicial = mysqli_query($conn, "INSERT INTO dashboard_am_sis_cfg (id) VALUES (1)");
-        }
-
 
         // Ler Configuracoes
         while ($cfg = mysqli_fetch_array($query_atual_cfg)) {

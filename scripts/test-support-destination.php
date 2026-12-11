@@ -13,6 +13,7 @@ $db=new mysqli('127.0.0.1','root',getenv('MYSQL_PASS')?:'vertrigo');$schema='cod
 $db->query('CREATE DATABASE `'.$schema.'`');
 try{
  $db->select_db($schema);
+ define('MKA_SUITE_SCHEMA_MIGRATION',true);mka_suite_ensure_layout_column($db);
  support_check(mka_suite_get_support_destination($db)==='native','new preference preserves the existing native behavior');
  support_check(mka_suite_set_support_destination($db,'busca') && mka_suite_get_support_destination($db)==='busca','search preference saves and reloads');
  support_check(mka_suite_set_support_destination($db,'unexpected') && mka_suite_get_support_destination($db)==='native','unknown submitted preference is normalized');

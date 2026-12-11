@@ -1,0 +1,57 @@
+name: Suite polling and API sessions
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.1', '7.3', '8.0']
+    services:
+      mariadb:
+        image: mariadb:10.3
+        env:
+          MYSQL_ROOT_PASSWORD: vertrigo
+          MYSQL_DATABASE: mkradius
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pvertrigo"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and isolated PHP fixtures
+        run: |
+          bash -n install.sh
+          php scripts/test-api-permissions.php
+          php scripts/test-api-session.php
+          php scripts/test-private-cache.php
+          php scripts/test-layout-migration.php
+          php scripts/test-finance-cache.php
+          php scripts/test-web-session-counts.php
+          php scripts/test-visit-reminders.php
+          python scripts/test-auto-request-gate.py
+          python scripts/test-admin-session-http.py
+          python scripts/test-lightweight-api-bootstrap.py
+          python scripts/test-preflight-install.py
+      - name: Browser coordination fixtures
+        run: |
+          node scripts/test-polling-coordinator.cjs
+          node scripts/test-payment-polling-client.cjs
+          node scripts/test-dashboard-session-counts.cjs
+          node scripts/test-finance-today.cjs

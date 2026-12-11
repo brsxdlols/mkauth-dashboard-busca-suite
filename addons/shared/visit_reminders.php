@@ -27,13 +27,17 @@ function mka_visit_reminder_preferences_save($db,$operator,$kind,$data) {
     $q->bind_param('ssii',$operator,$kind,$enabled,$minutes);$q->execute();
 }
 
-function mka_visit_reminders_collect($db,$operator,$ticketAllowed,$installationAllowed,$allInstallations,$now=null) {
+function mka_visit_reminders_collect($db,$operator,$ticketAllowed,$installationAllowed,$allInstallations,$now=null,$since=null) {
     if($operator==='')throw new DomainException('Sessão administrativa necessária.');
     $now=$now??date('Y-m-d H:i:s');
     $ticketPreferences=mka_visit_reminder_preferences($db,$operator,'ticket');$installationPreferences=mka_visit_reminder_preferences($db,$operator,'installation');
     $ticketAllowed=$ticketAllowed&&$ticketPreferences['enabled'];$installationAllowed=$installationAllowed&&$installationPreferences['enabled'];
-    // Allow the first poll after the scheduled minute to discover an exact-time reminder.
-    $from=(new DateTimeImmutable($now))->modify('-60 seconds')->format('Y-m-d H:i:s');
+    // Catch up after a suspended tab or polling backoff, bounded to one day.
+    // Existing permissions and schedule checks still control every discovered record.
+    $reference = new DateTimeImmutable($now);
+    $fromEpoch = $reference->getTimestamp() - 60;
+    if (is_int($since) && $since > 0) $fromEpoch = max($reference->getTimestamp()-86400, min($fromEpoch,$since));
+    $from = $reference->setTimestamp($fromEpoch)->format('Y-m-d H:i:s');
     $sources=array();
     if($ticketAllowed)$sources[]=array('ticket','sis_suporte s LEFT JOIN sis_cliente c ON c.login=s.login',"s.status='aberto' AND ((c.cli_ativado='s' AND (".mka_attendance_scope($db,$operator).')) OR '.mka_viability_scope($db,'s',$operator).')','s.nome','s.chamado','chamados_abertos.php');
     if($installationAllowed)$sources[]=array('installation','sis_solic s',mka_installation_where(mka_installation_scope($db,$operator,$allInstallations)),'s.nome','s.id','instalacoes.php');

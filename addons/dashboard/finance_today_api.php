@@ -1,4 +1,7 @@
 <?php
+define('MKA_ADMIN_LIGHTWEIGHT_API',true);
+// Covers already-open tabs that still run the previous polling assets.
+define('MKA_AUTOMATIC_LEGACY_READ',true);
 require __DIR__.'/../shared/notification_bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private');
@@ -31,6 +34,12 @@ try {
     $clock = $conn->query('SELECT CURRENT_DATE day, NOW() updated_at')->fetch_assoc();
     $range = mka_finance_period($clock['day'], $period);
     $start = $range['start']; $end = $range['end'];
+    require_once __DIR__.'/../shared/private_cache.php';
+    $cacheGroups = $groups; sort($cacheGroups, SORT_STRING);
+    $cacheDatabase = $conn->query('SELECT DATABASE() AS name')->fetch_assoc()['name'];
+    $cacheKey = serialize(array($cacheDatabase,$period,$start,$end,$full,$cacheGroups,$dueAllowed,$cashAllowed,$balanceAllowed));
+    $cacheTtl = isset($_GET['refresh']) && $_GET['refresh']==='1' ? 0 : 30;
+    $aggregate = mka_private_cache('finance-period', $cacheKey, $cacheTtl, function() use ($conn,$dueAllowed,$cashAllowed,$balanceAllowed,$full,$scope,$start,$end,$clock) {
     $due = $cash = null;
     if ($dueAllowed) {
         $result = $conn->query("SELECT COUNT(*) quantity, COALESCE(SUM(l.valor),0) amount, COALESCE(SUM(l.status='vencido'),0) overdue_quantity FROM sis_lanc l WHERE l.deltitulo=0 AND l.status IN ('aberto','vencido') AND l.datavenc>='$start' AND l.datavenc<'$end'".($full ? '' : " AND EXISTS (SELECT 1 FROM sis_cliente c WHERE c.login=l.login$scope)"));
@@ -44,6 +53,10 @@ try {
         $cash = $result->fetch_assoc();
         if (!$balanceAllowed) unset($cash['balance']);
     }
+        return array('due'=>$due,'cash'=>$cash,'updated_at'=>$clock['updated_at']);
+    });
+    $due = $aggregate['due']; $cash = $aggregate['cash'];
+    $clock['updated_at'] = $aggregate['updated_at'];
     $dueUrl = null;
     if ($due && permissao('perm_titulos')) {
         foreach (array('hhvm','php') as $ext) if (is_file(__DIR__.'/../../titulos_receber.'.$ext)) {

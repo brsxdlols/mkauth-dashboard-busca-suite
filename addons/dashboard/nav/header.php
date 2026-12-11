@@ -25,7 +25,7 @@ if (isset($_SESSION['MM_Usuario'])) {
 
     <script src="js/jquery-3.6.0.js"></script>
 
-    <script src="../../scripts/mk-auth.js"></script>
+    <script src="../../scripts/mk-auth.js?v=20261211-perf1"></script>
 
     <script src="js/highcharts.js"></script>
     <script src="js/exporting.js"></script>

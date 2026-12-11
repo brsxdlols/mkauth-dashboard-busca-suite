@@ -74,8 +74,8 @@ if (isset($_SESSION['MM_Usuario'])) {
     <link href="../../estilos/font-awesome.css" rel="stylesheet" type="text/css" />
 
     <script src="../../scripts/jquery.js"></script>
-    <script src="../shared/server_clock.js?v=20261122-14"></script>
-    <script src="../../scripts/mk-auth.js"></script>
+    <script src="../shared/server_clock.js?v=20261211-perf1"></script>
+    <script src="../../scripts/mk-auth.js?v=20261211-perf1"></script>
 
     <link href="css/estilo.css" rel="stylesheet" type="text/css" />
     <link href="../shared/addon_header_mobile.css?v=20261122-cfg-1" rel="stylesheet" type="text/css" />

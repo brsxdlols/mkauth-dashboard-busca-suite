@@ -1,13 +1,19 @@
 <?php
 // Use exactly the native list's directory, decoder and administrative-session key.
-function mka_web_session_inventory() {
+function mka_web_session_directory() {
+    if(!class_exists('MKAC_SESSAO') && is_file('/opt/mk-auth/libs/sessao.class'))require_once '/opt/mk-auth/libs/sessao.class';
+    $dir=is_callable(array('MKAC_SESSAO','dir_sessao'))?MKAC_SESSAO::dir_sessao():session_save_path();
+    if(!is_string($dir))return null;
+    if(strpos($dir,';')!==false)$dir=substr($dir,strrpos($dir,';')+1);
+    return is_dir($dir)&&is_readable($dir)?$dir:null;
+}
+function mka_web_session_inventory($includeEntries = true) {
     if(!class_exists('MKAC_SESSAO') && is_file('/opt/mk-auth/libs/sessao.class'))require_once '/opt/mk-auth/libs/sessao.class';
     $decoder=is_callable(array('MKAC_SESSAO','unzerialize'))?'unzerialize':(is_callable(array('MKAC_SESSAO','unserialize'))?'unserialize':null);
     if($decoder===null)return null;
     try {
-        $dir=is_callable(array('MKAC_SESSAO','dir_sessao'))?MKAC_SESSAO::dir_sessao():session_save_path();
-        if(strpos($dir,';')!==false)$dir=substr($dir,strrpos($dir,';')+1);
-        if(!is_string($dir)||!is_dir($dir)||!is_readable($dir))return null;
+        $dir=mka_web_session_directory();
+        if($dir===null)return null;
         $files=glob(rtrim($dir,'/').'/sess_*');if($files===false)return null;
         $users=array();$sessions=0;$entries=array();
         foreach($files as $file){
@@ -17,14 +23,21 @@ function mka_web_session_inventory() {
             if(!is_array($data)||!isset($data['MKA_Usuario'])||empty($data['MKA_Logado']))continue;
             $user=(string)$data['MKA_Usuario'];if($user==='')continue;
             $sessions++;$users[$user]=($users[$user]??0)+1;
+            if($includeEntries){
             $meta=isset($data['suite_web_session_meta'])&&is_array($data['suite_web_session_meta'])&&($data['suite_web_session_meta']['owner']??'')===$user?$data['suite_web_session_meta']:array();
             $entries[]=array('file'=>basename($file),'user'=>$user,'agent'=>(string)($data['MKA_Navegador']??($meta['agent']??'')),'ip'=>(string)($data['MKA_IPaddress']??($data['MKA_IP']??($meta['ip']??''))),'updated'=>filemtime($file));
+            }
         }
         return array('users'=>$users,'sessions'=>$sessions,'entries'=>$entries,'directory'=>$dir);
     }catch(Throwable $e){return null;}
 }
 function mka_web_session_counts() {
-    $inventory=mka_web_session_inventory();if($inventory===null)return null;
+    require_once __DIR__.'/private_cache.php';
+    try{$directory=mka_web_session_directory();if($directory===null)return null;
+    $inventory=mka_private_cache('web-counts','native-session-aggregate|'.$directory,15,function(){
+        $data=mka_web_session_inventory(false);if($data===null)throw new RuntimeException('Native session inventory unavailable');
+        return array('users'=>$data['users'],'sessions'=>$data['sessions']);
+    });}catch(Throwable $error){return null;}
     $actor=(string)($_SESSION['MKA_Usuario']??($_SESSION['MM_Usuario']??''));
     return array('users'=>count($inventory['users']),'sessions'=>$inventory['sessions'],'my_sessions'=>(int)($inventory['users'][$actor]??0));
 }

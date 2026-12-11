@@ -21,30 +21,11 @@ if (!function_exists('mka_suite_connect_db')) {
     }
 }
 
-if (!function_exists('mka_suite_ensure_layout_column')) {
-    function mka_suite_ensure_layout_column($conn)
-    {
-        if (!($conn instanceof mysqli)) {
-            return;
-        }
-
-        static $checked = false;
-        if ($checked) {
-            return;
-        }
-        $checked = true;
-
-        @mysqli_query($conn, "CREATE TABLE IF NOT EXISTS dashboard_am_sis_cfg (
-            id int NOT NULL AUTO_INCREMENT,
-            suite_layout_mode VARCHAR(10) NOT NULL DEFAULT 'novo',
-            PRIMARY KEY (id)
-        )");
-
-        // Additive migrations keep older MK-Auth installations compatible.
-        $columns = array(
-            // Base dashboard columns must also be added here. On a clean install
-            // this helper can create the table before dashboard/index.php runs;
-            // CREATE TABLE IF NOT EXISTS does not add the remaining columns.
+// Schema changes belong exclusively to the explicit installation migration.
+if (!function_exists('mka_suite_layout_columns')) {
+function mka_suite_layout_columns() {
+    return array(
+            // Additive suite schema, applied only by the explicit CLI migration.
             'exb_ticket_medio' => "VARCHAR(1) NOT NULL DEFAULT 's'",
             'exb_saldo_conta' => "VARCHAR(1) NOT NULL DEFAULT 's'",
             'exb_clientes_ramal' => "VARCHAR(1) NOT NULL DEFAULT 'n'",
@@ -78,15 +59,24 @@ if (!function_exists('mka_suite_ensure_layout_column')) {
             'radius_alert_enabled' => "VARCHAR(1) NOT NULL DEFAULT 's'",
             'suite_layout_mode' => "VARCHAR(10) NOT NULL DEFAULT 'novo'"
         );
-
-        foreach ($columns as $column => $definition) {
-            $query = @mysqli_query($conn, "SHOW COLUMNS FROM dashboard_am_sis_cfg WHERE field = '" . $column . "'");
-            if ($query && mysqli_num_rows($query) === 0) {
-                @mysqli_query($conn, "ALTER TABLE dashboard_am_sis_cfg ADD COLUMN `" . $column . "` " . $definition);
-            }
+}
+}
+if (!function_exists('mka_suite_ensure_layout_column')) {
+    function mka_suite_ensure_layout_column($conn) {
+        if (!($conn instanceof mysqli) || PHP_SAPI !== 'cli' || !defined('MKA_SUITE_SCHEMA_MIGRATION') || !MKA_SUITE_SCHEMA_MIGRATION) return;
+        static $checked = array();
+        $key = spl_object_hash($conn);
+        if (isset($checked[$key])) return;
+        if (!mysqli_query($conn, "CREATE TABLE IF NOT EXISTS dashboard_am_sis_cfg (id int NOT NULL AUTO_INCREMENT, suite_layout_mode VARCHAR(10) NOT NULL DEFAULT 'novo', PRIMARY KEY (id))")) throw new RuntimeException('Dashboard configuration table unavailable');
+        $result = mysqli_query($conn, 'SHOW COLUMNS FROM dashboard_am_sis_cfg');
+        if (!$result) throw new RuntimeException('Dashboard schema inventory failed');
+        $present = array();
+        while ($column = mysqli_fetch_assoc($result)) $present[$column['Field']] = true;
+        foreach (mka_suite_layout_columns() as $column => $definition) {
+            if (!isset($present[$column]) && !mysqli_query($conn, 'ALTER TABLE dashboard_am_sis_cfg ADD COLUMN `'.$column.'` '.$definition)) throw new RuntimeException('Dashboard additive migration failed: '.$column);
         }
-
-        @mysqli_query($conn, "INSERT IGNORE INTO dashboard_am_sis_cfg (id, suite_layout_mode) VALUES (1, 'novo')");
+        if (!mysqli_query($conn, "INSERT IGNORE INTO dashboard_am_sis_cfg (id, suite_layout_mode) VALUES (1, 'novo')")) throw new RuntimeException('Dashboard configuration seed failed');
+        $checked[$key] = $conn;
     }
 }
 

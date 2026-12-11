@@ -38,4 +38,8 @@ try {
  $exact=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:00:20');reminder_check(count($exact)===1&&$exact[0]['record_id']==6&&$exact[0]['advance_minutes']===0,'first poll after exact time creates reminder');
  mka_visit_reminder_dismiss($db,'ana',(int)$exact[0]['id']);mka_visit_reminders_schema($db);reminder_check(count(mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:00:30'))===0,'Entendido dismissal remains closed after schema reinstall');
  try{mka_visit_reminder_preferences_save($db,'ana','ticket',array('enabled'=>true,'advance_minutes'=>3));throw new RuntimeException('Invalid preference accepted');}catch(InvalidArgumentException $expected){reminder_check(true,'unsupported advance rejected');}
+ $db->query("INSERT INTO sis_suporte VALUES(7,'007','Too old','a','aberto','2026-10-13 10:00:00'),(8,'008','During hidden tab','a','aberto','2026-10-15 10:02:00')");
+ $normal=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00');reminder_check(!in_array(8,array_column($normal,'record_id')),'default lookback remains one minute');
+ $catchup=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00',strtotime('2026-10-15 10:00:00'));reminder_check(in_array(8,array_column($catchup,'record_id')),'watermark catches exact-time reminder after hidden tab or backoff');
+ $bounded=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00',1);reminder_check(!in_array(7,array_column($bounded,'record_id')),'untrusted old watermark cannot scan unbounded history');
 }finally{$admin->query('DROP DATABASE `'.$schema.'`');}

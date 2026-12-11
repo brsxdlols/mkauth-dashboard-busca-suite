@@ -25,8 +25,8 @@ if (isset($_SESSION['MM_Usuario'])) {
 
     <script src="js/jquery-3.6.0.js"></script>
 
-    <script src="../../scripts/mk-auth.js"></script>
-<script src="/admin/addons/shared/visit_reminders.js?v=20261019-1" defer></script>
+    <script src="../../scripts/mk-auth.js?v=20261211-perf1"></script>
+<script src="/admin/addons/shared/visit_reminders.js?v=20261211-perf1" defer></script>
 
     <script src="js/highcharts.js"></script>
     <script src="js/exporting.js"></script>
@@ -47,7 +47,7 @@ if (isset($_SESSION['MM_Usuario'])) {
 <script src="/admin/addons/shared/ip_conflicts.js?v=20261024-1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/connection_settings.css?v=20261029-9">
 <script src="/admin/addons/shared/connection_settings.js?v=20261029-9" defer></script>
-<script src="/admin/addons/shared/live_client_states.js?v=20261029-1" defer></script>
+<script src="/admin/addons/shared/live_client_states.js?v=20261211-perf1" defer></script>
 <link rel="stylesheet" href="/admin/addons/shared/addon_header_mobile.css?v=20261118-2">
 <link rel="stylesheet" href="/admin/addons/shared/search_header.css?v=20261203-1">
 </head>

@@ -1,5 +1,5 @@
 (function(){
-'use strict';var timer,controller,stopped=false;
+'use strict';if(window.mkaLiveStatesLoaded)return;window.mkaLiveStatesLoaded=true;
 function paint(row,state){
  var signature=JSON.stringify(state);if(row.dataset.liveState===signature)return;row.dataset.liveState=signature;
  var badge=row.querySelector('.client-status-col .client-status-badge');
@@ -8,8 +8,6 @@ function paint(row,state){
  row.querySelectorAll('.final_conn').forEach(function(node){if(/Caiu em:/.test(node.textContent))node.hidden=state.online;});
 }
 function accessUrl(ip,port){port=Number(port)||80;return (port===443?'https':'http')+'://'+(ip.includes(':')?'['+ip+']':ip)+':'+port;}
-async function refresh(){if(stopped||document.hidden||controller)return;var rows=Array.from(document.querySelectorAll('[data-live-client]')).slice(0,100);if(!rows.length)return;controller=new AbortController();var timeout=setTimeout(function(){if(controller)controller.abort();},8000);try{var response=await fetch('/admin/addons/busca_inteligente/live_client_states.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({logins:rows.map(function(row){return row.dataset.liveClient;})}),signal:controller.signal});if(!response.ok)return;var data=await response.json();if(stopped)return;rows.forEach(function(row){var state=data.states&&data.states[row.dataset.liveClient];if(state)paint(row,state);});}catch(e){}finally{clearTimeout(timeout);controller=null;}}
-function start(){stopped=false;clearInterval(timer);refresh();timer=setInterval(refresh,5000);}
-document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh();});window.addEventListener('pagehide',function(){stopped=true;clearInterval(timer);if(controller)controller.abort();});window.addEventListener('pageshow',start);
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+function withPolling(callback){if(window.MkaPolling){callback(window.MkaPolling);return;}window.addEventListener('mka-polling-ready',()=>callback(window.MkaPolling),{once:true});if(!document.getElementById('mka-poll-runtime')){const script=document.createElement('script');script.id='mka-poll-runtime';script.src='/admin/addons/shared/polling.js?v=20261211-perf1';document.head.append(script);}}
+withPolling(polling=>polling.register('visible-client-states',{interval:30000,share:false,active:()=>document.querySelector('[data-live-client]')!==null,run:async({json})=>{const rows=Array.from(document.querySelectorAll('[data-live-client]')).slice(0,100);const data=await json('/admin/addons/busca_inteligente/live_client_states.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({logins:rows.map(row=>row.dataset.liveClient)})});return {data,rows};},onData:result=>{for(const row of result.rows){if(!row.isConnected)continue;const state=result.data.states&&result.data.states[row.dataset.liveClient];if(state)paint(row,state);}}}));
 }());

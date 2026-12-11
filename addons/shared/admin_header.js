@@ -1,8 +1,8 @@
 (function(){'use strict';
-const version='20261127-1';if(window.mkaAdminHeaderVersion===version)return;window.mkaAdminHeaderVersion=version;
+const version='20261211-perf1';if(window.mkaAdminHeaderVersion===version)return;window.mkaAdminHeaderVersion=version;
 if(typeof location!=='undefined'&&/\/admin\/ramal_alt\.hhvm$/.test(location.pathname)){const script=document.createElement('script');script.src='/admin/addons/shared/ramal_api_password.js?v=20261127-1';script.defer=true;document.head.append(script);}
 const styleId='mka-admin-header-style';if(!document.getElementById(styleId)){const link=document.createElement('link');link.id=styleId;link.rel='stylesheet';link.href='/admin/addons/shared/admin_header.css?v='+version;document.head.append(link);}
-let state=null,busy=false,sessionUrl='/admin/addons/dashboard/web_sessions.php';
+let state=null,sessionUrl='/admin/addons/dashboard/web_sessions.php';
 function element(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
 function icon(name){const node=element('i');node.className=name;node.setAttribute('aria-hidden','true');return node;}
 function paint(data){if(!state||!data)return;if(data.session_url)sessionUrl=data.session_url;state.users.title=String(data.users)+' usuários distintos em '+String(data.sessions)+' sessões web.';state.mine.title='Sessões abertas somente pelo usuário atual.';state.users.textContent=String(data.sessions).padStart(2,'0');state.mine.textContent=String(data.my_sessions).padStart(2,'0');}
@@ -25,10 +25,12 @@ function mount(){
  opener.addEventListener('click',event=>{const row=event.target.closest('[data-mka-session-view]');if(!row)return;event.preventDefault();event.stopImmediatePropagation();open(row.dataset.mkaSessionView);},true);
  state={users:users,mine:mine};paint(window.mkaAdminHeaderInitialCounts);refresh();return true;
 }
-async function refresh(){if(!state||busy||document.hidden)return;busy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);try{const response=await fetch('/admin/addons/dashboard/web_session_counts.php',{credentials:'same-origin',cache:'no-store',headers:{'X-MKA-Session-Heartbeat':'1'},signal:controller.signal});if(response.ok){const data=await response.json();if(Number.isInteger(data.users)&&Number.isInteger(data.my_sessions))paint(data);}}catch(error){/* Preserve the last successful count. */}finally{clearTimeout(timer);busy=false;}}
+function withPolling(callback){if(window.MkaPolling){callback(window.MkaPolling);return;}window.addEventListener('mka-polling-ready',()=>callback(window.MkaPolling),{once:true});if(!document.getElementById('mka-poll-runtime')){const script=document.createElement('script');script.id='mka-poll-runtime';script.src='/admin/addons/shared/polling.js?v=20261211-perf1';document.head.append(script);}}
+let countsPoll=null;function refresh(){if(countsPoll)return countsPoll.trigger();return Promise.resolve();}
+withPolling(polling=>{countsPoll=polling.register('admin-sessions',{interval:60000,active:()=>Boolean(state),run:({json})=>json('/admin/addons/dashboard/web_session_counts.php',{headers:{'X-MKA-Session-Heartbeat':'1'}}),onData:data=>{if(Number.isInteger(data.users)&&Number.isInteger(data.my_sessions))paint(data);}});});
 function start(){if(mount())return;const observer=new MutationObserver(()=>{if(mount())observer.disconnect();});if(document.body)observer.observe(document.body,{childList:true,subtree:true});setTimeout(()=>observer.disconnect(),30000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-window.addEventListener('load',mount);window.addEventListener('focus',refresh);setInterval(refresh,30000);
+window.addEventListener('load',mount);window.addEventListener('focus',()=>{if(countsPoll)countsPoll.trigger();});
 })();
 
 

@@ -23,7 +23,7 @@ if (!isset($_SESSION['mka_logado']) && !isset($_SESSION['MKA_Logado'])) {
     <link href="css/estilo.css" rel="stylesheet" type="text/css" />
     <link href="estilos/bi-icons.css" rel="stylesheet" type="text/css" />
     <script src="scripts/jquery.js"></script>
-    <script src="scripts/mk-auth.js"></script>
+    <script src="scripts/mk-auth.js?v=20261211-perf1"></script>
 </head>
 <body>
 

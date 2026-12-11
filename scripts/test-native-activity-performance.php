@@ -13,11 +13,16 @@ activity_assert(strpos($patched,"include('sessao_admin.hhvm');")<strpos($patched
 activity_assert(strpos($patched,"echo 'native rendering';")!==false,'Native rendering must remain intact.');
 try{mka_activity_patch_body($body.'$_SESSION["write"]=true;');throw new LogicException('Session mutation accepted.');}catch(RuntimeException $expected){}
 activity_assert(mka_activity_recent_sql('SELECT * FROM unrelated')==='SELECT * FROM unrelated','Unrelated SQL changed.');
-$db=new mysqli(getenv('MYSQL_HOST')?:'127.0.0.1',getenv('MYSQL_USER')?:'root',getenv('MYSQL_PASS')?:'vertrigo',getenv('MYSQL_DB')?:'mkradius');
-$db->set_charset('utf8mb4');
-// Temporary tables shadow the production names only in this connection.
-$db->query("CREATE TEMPORARY TABLE sis_ativ(id varchar(64) PRIMARY KEY,registro longtext,data datetime NULL,login varchar(64),ip varchar(64),tipo varchar(20),operacao varchar(8))");
-$db->query("CREATE TEMPORARY TABLE sis_logs(id int PRIMARY KEY,registro longtext,data varchar(255) NULL,login varchar(64),tipo varchar(20),operacao varchar(8))");
+mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
+$db=new mysqli(getenv('MYSQL_HOST')?:'127.0.0.1',getenv('MYSQL_USER')?:'root',getenv('MYSQL_PASS')?:'vertrigo');
+$schema='mka_activity_sql_test_'.bin2hex(random_bytes(6));
+if(!preg_match('/^mka_activity_sql_test_[a-f0-9]{12}$/D',$schema))throw new RuntimeException('Unsafe activity fixture schema');
+$db->query('CREATE DATABASE `'.$schema.'` CHARACTER SET utf8mb4');
+try{
+$db->select_db($schema);$db->set_charset('utf8mb4');
+// Explicit disposable schema: never fall through to a production table if CREATE fails.
+$db->query("CREATE TABLE sis_ativ(id varchar(64) PRIMARY KEY,registro longtext,data datetime NULL,login varchar(64),ip varchar(64),tipo varchar(20),operacao varchar(8))");
+$db->query("CREATE TABLE sis_logs(id int PRIMARY KEY,registro longtext,data varchar(255) NULL,login varchar(64),tipo varchar(20),operacao varchar(8))");
 $a=$db->prepare('INSERT INTO sis_ativ VALUES(?,?,?,?,?,?,?)');
 $l=$db->prepare('INSERT INTO sis_logs VALUES(?,?,?,?,?,?)');
 for($i=1;$i<=240;$i++){
@@ -39,3 +44,5 @@ foreach(array("tipo <> 'central'","tipo = 'admin' AND login = 'operator A'","tip
     }
 }
 printf("PASS %d activity SQL comparisons; duplicate events, null dates, filters, paging and native authentication/session ordering.\n",$checks);
+
+}finally{$db->query('DROP DATABASE `'.$schema.'`');}

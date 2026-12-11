@@ -24,7 +24,7 @@ if (isset($_SESSION['MM_Usuario'])) {
     <link href="css/bootstrap.css" rel="stylesheet" type="text/css" />
 
     <script src="../../scripts/jquery.js"></script>
-    <script src="../../scripts/mk-auth.js"></script>
+    <script src="../../scripts/mk-auth.js?v=20261211-perf1"></script>
 
     <link href="css/estilo.css" rel="stylesheet" type="text/css" />
 
