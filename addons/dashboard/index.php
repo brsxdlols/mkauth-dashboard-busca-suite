@@ -1755,7 +1755,7 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
 // echo $cli_atraso."<br>";
         $c_add = 0;
         while ($row = mysqli_fetch_array($query_clientes_adicionais)) {
-            if ($username_on[trim(strtolower($row['login_add']))]) {
+            if (!empty($username_on[trim(strtolower($row['login_add']))])) {
                 $cli_on++;
             }
             $c_add++;

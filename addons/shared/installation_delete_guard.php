@@ -3,6 +3,7 @@
 (function(){
  if(!in_array('del.instalar',array($_GET['acao']??null,$_POST['acao']??null,$_REQUEST['acao']??null),true))return;
  require_once __DIR__.'/admin_session.php';
+ if(session_status()!==PHP_SESSION_ACTIVE&&mka_admin_session_expected_cookie()===null){http_response_code(403);exit('Confirme a exclusão com sua senha pela Dashboard.');}
  if(!mka_admin_session_start()){http_response_code(403);exit('Confirme a exclusão com sua senha pela Dashboard.');}
  require_once __DIR__.'/installation_delete.php';
  $actor=(string)($_SESSION['MKA_Usuario']??($_SESSION['MM_Usuario']??''));
@@ -10,5 +11,5 @@
   http_response_code(403);exit('Confirme a exclusão com sua senha pela Dashboard.');
  }
  // Persist consumption before the native handler can redirect or terminate.
- session_write_close();session_start();
+ session_write_close();unset($_SESSION);
 })();

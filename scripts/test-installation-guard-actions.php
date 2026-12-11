@@ -10,6 +10,7 @@ if($authorized){
 }
 require $base.'/installation_delete_guard.php';
 if($authorized){
+ if(session_status()!==PHP_SESSION_ACTIVE)session_start();
  if(!empty($_SESSION['installation_delete_grants'])||$_SESSION['native_permission']!=='unchanged'||$_SESSION['MKA_Usuario']!=='fixture')throw new RuntimeException('Grant or native identity changed');
  session_destroy();
 }else{if(session_status()===PHP_SESSION_ACTIVE)throw new RuntimeException('Non-delete opened a session');}

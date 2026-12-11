@@ -12,3 +12,11 @@ with tempfile.TemporaryDirectory(prefix='header-loader-fixture-')as tmp:
  assert external.read_bytes()==b'untouched'and (admin/'addons/addon.js').read_bytes()==first
  print('PASS native loader byte preservation, idempotent installation and symbolic-target rejection')
 
+
+fixture=b"function eventosBOT(url){setTimeout(\"window.location.href = 'login.hhvm'\",9000); }\nfunction other(){window.location.href = 'login.hhvm';}"
+patched=module.patch_native_login(fixture)
+assert b"window.location.href = '/admin/login.hhvm'" in patched
+assert b"function other(){window.location.href = 'login.hhvm';}" in patched
+assert module.patch_native_login(patched)==patched
+assert b'addons/(?:dashboard' in module.HOME_BLOCK
+print('PASS native logout login URL and scoped cached-client alias')

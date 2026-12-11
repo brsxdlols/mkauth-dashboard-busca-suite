@@ -44,6 +44,10 @@ jobs:
           python scripts/test-install-map-monitor.py
           python scripts/test-installation-delete-guard.py
           python scripts/test-json-migration.py
+          python scripts/test-admin-session-http.py
+          python scripts/test-admin-session-migration.py
+          python scripts/test-admin-session-policy.py
+          python scripts/test-native-notification-recovery.py
           php scripts/test-json-compat.php addons/shared/json_compat.php
           for case in absent ambiguous subscriber invalid valid_preflight; do php scripts/test-admin-session.php addons/shared/admin_session.php "$case"; done
           python scripts/test-performance-apparmor.py

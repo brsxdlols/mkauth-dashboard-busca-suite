@@ -1,6 +1,4 @@
 <?php
-require_once __DIR__.'/../shared/admin_session.php';
-mka_admin_session_preflight();
 
 // Native headers on newer MK-AUTH releases require the native configuration.
 if (!defined('VERSAO2UPDATE') && is_file('/opt/mk-auth/include/configure.php')) {
@@ -8,14 +6,17 @@ if (!defined('VERSAO2UPDATE') && is_file('/opt/mk-auth/include/configure.php')) 
 }
 require_once __DIR__ . '/../shared/contract_helper.php';
 // INCLUE FUNCOES DE ADDONS -----------------------------------------------------------------------
-include_once('addons.class.php');
+require_once __DIR__.'/../shared/admin_session.php';
+mka_admin_session_preflight();
+mka_admin_session_begin_native();
+require_once __DIR__.'/addons.class.php';
+mka_admin_session_end_native();
 
 $now = date('Y-m-d');
 
 $ext_mk=is_file(__DIR__.'/../../login.hhvm')?'.hhvm':'.php';
 if (!mka_admin_session_start() || (empty($_SESSION['MKA_Logado']) && empty($_SESSION['mka_logado']) && empty($_SESSION['MM_Usuario']))) {
-    http_response_code(403);
-    exit('Acesso negado... <a href="/admin/login'.$ext_mk.'">Fazer Login</a>');
+    mka_admin_session_failure('native_auth_missing');
 }
 
 // debug($_SESSION);

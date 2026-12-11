@@ -1,6 +1,10 @@
 <?php
-include('addons.class.php');
-session_name('mka');if(!isset($_SESSION))session_start();
+require_once __DIR__.'/../shared/admin_session_bootstrap.php';
+
+mka_admin_session_begin_native();
+require_once __DIR__.'/addons.class.php';
+mka_admin_session_end_native();
+
 if(!isset($_SESSION['MKA_Logado'])){http_response_code(403);exit('Acesso negado.');}
 require __DIR__.'/config.php';
 function rp_h($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}

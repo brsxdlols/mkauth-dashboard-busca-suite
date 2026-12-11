@@ -1,6 +1,10 @@
 <?php
+require_once __DIR__.'/../shared/admin_session_bootstrap.php';
+
 // INCLUE FUNCOES DE ADDONS -----------------------------------------------------------------------
-include_once('addons.class.php');
+mka_admin_session_begin_native();
+require_once __DIR__.'/addons.class.php';
+mka_admin_session_end_native();
 
 $now = date('Y-m-d');
 
@@ -9,8 +13,8 @@ if (!file_exists("login.hhvm")) {
 	$ext_mk = '.php';
 
 	// VERIFICA SE O USUARIO ESTA LOGADO --------------------------------------------------------------
-	session_name('mka');
-	if (!isset($_SESSION)) session_start();
+	
+	
 	if (!isset($_SESSION['MKA_Logado'])) exit('Acesso negado... <a href="/admin/login.php">Fazer Login</a>');
 } else {
 	$ext_mk = '.hhvm';

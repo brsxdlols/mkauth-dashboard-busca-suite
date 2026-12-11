@@ -1,4 +1,6 @@
 <?php
+if(!defined('KEY2PROVEDOR')&&is_file('/opt/mk-auth/include/configure.php'))require_once '/opt/mk-auth/include/configure.php';
+if(!defined('MKA_ADMIN_JSON_REQUEST'))define('MKA_ADMIN_JSON_REQUEST',true);
 require_once __DIR__.'/admin_session.php';
 mka_admin_session_preflight();
 
@@ -7,12 +9,14 @@ $notificationCwd = getcwd();
 chdir(__DIR__.'/../dashboard');
 ob_start();
 http_response_code(403);
-require_once 'addons.class.php';
+mka_admin_session_begin_native();
+require_once __DIR__.'/addons.class.php';
+mka_admin_session_end_native();
 if (!mka_admin_session_start()) {
-    ob_end_clean(); http_response_code(403); exit('Sessão administrativa necessária.');
+    ob_end_clean(); mka_admin_session_failure('native_session_unavailable');
 }
 if (empty($_SESSION['MKA_Logado']) && empty($_SESSION['MM_Usuario'])) {
-    ob_end_clean(); http_response_code(403); exit('Acesso negado.');
+    ob_end_clean(); mka_admin_session_failure('native_auth_missing');
 }
 require __DIR__.'/../dashboard/config.php';
 ob_end_clean();

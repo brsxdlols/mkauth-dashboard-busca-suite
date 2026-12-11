@@ -236,6 +236,11 @@ printf '[suite-progress] 2/20\n'
 bash "${SCRIPT_DIR}/scripts/install-radius-dependency.sh" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/radius-package"
 printf '[suite-progress] 3/20\n'
 
+php "${SCRIPT_DIR}/scripts/install-admin-session-policy.php" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/admin-session-policy"
+
+# Restore native notification expiry before replacing the shared optimization helper.
+php "${SCRIPT_DIR}/scripts/restore-native-notifications.php" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/native-notifications-recovery"
+
 echo "[3/8] Instalando arquivos"
 for addon in rel_clientes graf_faturamento rel_cli_offline clientes_score rel_plano rel_bloqueados rel_desativados; do
   if [ -d "${TARGET_ADDONS_DIR}/${addon}" ]; then
@@ -458,6 +463,7 @@ echo '[instalacoes] Restaurando prefixos antigos e validando protecao externa se
 python3 "${SCRIPT_DIR}/scripts/install-installation-delete-guard.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/installation-delete-guard"
 python3 "${SCRIPT_DIR}/scripts/install-client-equipment.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/client-equipment" || echo '[aviso] Equipamentos preservados: consulte a compatibilidade do contrato e do estoque.'
 
+python3 "${SCRIPT_DIR}/scripts/install-admin-session-compat.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/admin-session-compat"
 python3 "${SCRIPT_DIR}/scripts/install-json-compat.py" "${TARGET_ADMIN_DIR}" "${BACKUP_DIR}/json-compat"
 
 printf '[suite-progress] 14/20\n'

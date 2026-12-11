@@ -5,11 +5,22 @@ from pathlib import Path
 START=b'/* MKA-ADMIN-HEADER-START */';END=b'/* MKA-ADMIN-HEADER-END */'
 BLOCK=START+b"\n;(function(){if(window.mkaAdminHeaderLoader==='20261127-1')return;window.mkaAdminHeaderLoader='20261127-1';var s=document.createElement('script');s.src='/admin/addons/shared/admin_header.js?v=20261127-1';document.head.appendChild(s);})();\n"+END+b'\n'
 HOME_START=b'# BEGIN MKA-DASHBOARD-HOME';HOME_END=b'# END MKA-DASHBOARD-HOME'
-HOME_BLOCK=HOME_START+b'\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$\nRewriteRule ^(?:index\\.(?:php|hhvm))?$ /admin/addons/dashboard/ [R=302,L,NE]\n</IfModule>\n'+HOME_END+b'\n'
+HOME_BLOCK=b'# BEGIN MKA-DASHBOARD-HOME\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$\nRewriteRule ^addons/(?:dashboard(?:-legado)?|busca_inteligente(?:-legado)?|rel_(?:clientes|caixa|plano|bloqueados|desativados|cli_offline)|clientes_score|graf_faturamento)/login\\.(php|hhvm)$ /admin/login.$1 [R=302,L,NE]\nRewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$\nRewriteRule ^(?:index\\.(?:php|hhvm))?$ /admin/addons/dashboard/ [R=302,L,NE]\n</IfModule>\n# END MKA-DASHBOARD-HOME\n'
+
 def patch_home(source):
  clean=re.sub(re.escape(HOME_START)+b'.*?'+re.escape(HOME_END)+b'\\r?\\n?',b'',source,flags=re.S)
  return HOME_BLOCK+clean.lstrip(b'\\r\\n')
-def patch(source):return re.sub(re.escape(START)+b'.*?'+re.escape(END)+b'\r?\n?',b'',source,flags=re.S).rstrip(b'\r\n')+b'\n'+BLOCK
+def patch_native_login(source):
+ start=source.find(b'function eventosBOT(')
+ if start<0:return source
+ end=source.find(b'\nfunction ',start+1)
+ if end<0:end=len(source)
+ part=source[start:end]
+ for extension in (b'hhvm',b'php'):
+  part=part.replace(b"window.location.href = 'login."+extension+b"'",b"window.location.href = '/admin/login."+extension+b"'")
+ return source[:start]+part+source[end:]
+
+def patch(source):return re.sub(re.escape(START)+b'.*?'+re.escape(END)+b'\r?\n?',b'',patch_native_login(source),flags=re.S).rstrip(b'\r\n')+b'\n'+BLOCK
 def atomic(path,data):
  fd,name=tempfile.mkstemp(prefix='.admin-header-',dir=str(path.parent))
  try:

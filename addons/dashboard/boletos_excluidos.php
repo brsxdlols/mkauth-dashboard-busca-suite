@@ -1,7 +1,11 @@
 <?php
-include('addons.class.php');
-session_name('mka');
-session_start();
+require_once __DIR__.'/../shared/admin_session_bootstrap.php';
+
+mka_admin_session_begin_native();
+require_once __DIR__.'/addons.class.php';
+mka_admin_session_end_native();
+
+
 
 if (!isset($_SESSION['mka_logado']) && !isset($_SESSION['MKA_Logado'])) {
     exit('Acesso negado... <a href="/admin/login.php">Fazer Login</a>');

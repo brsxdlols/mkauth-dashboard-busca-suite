@@ -1,3 +1,5 @@
+> Revisão posterior da autenticação: [ADMIN-SESSION-RECOVERY-2026-12-10.md](ADMIN-SESSION-RECOVERY-2026-12-10.md). A validação antecipada descrita abaixo foi substituída.
+
 # Estabilidade — 10/12/2026
 
 Dashboard 2.1.1 e Busca 7.86.

@@ -1,7 +1,7 @@
 <?php
 // Temporary fixtures shadow native financial tables only in this connection.
 if(PHP_SAPI!=='cli')exit(1);
-error_reporting(E_ERROR);$conn=new mysqli(getenv('MYSQL_HOST')?:'127.0.0.1',getenv('MYSQL_USER')?:'root',getenv('MYSQL_PASS')?:'',getenv('MYSQL_DB')?:'mkradius');
+error_reporting(E_ALL);set_error_handler(function($level,$message,$file,$line){if(error_reporting()&$level)throw new ErrorException($message,0,$level,$file,$line);return false;});$conn=new mysqli(getenv('MYSQL_HOST')?:'127.0.0.1',getenv('MYSQL_USER')?:'root',getenv('MYSQL_PASS')?:'',getenv('MYSQL_DB')?:'mkradius');
 $conn->query("SET SESSION sql_mode=''");
 function finance_check($ok,$label){if(!$ok)throw new RuntimeException('FAIL '.$label);echo 'PASS '.$label.PHP_EOL;}
 function fixture_sql($conn,$sql){if(!$conn->query($sql))throw new RuntimeException('Fixture query failed.');}

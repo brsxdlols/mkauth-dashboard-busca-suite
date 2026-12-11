@@ -1,4 +1,13 @@
 <?php
+// Empty totals begin at zero, as in the original arithmetic; SQL and formulas are unchanged.
+$tot_fat_previsto=$tot_fat_previsto??0;
+$tot_entrada=$tot_entrada??0;
+$tot_a_receber=$tot_a_receber??0;
+$tot_contas_pagar=$tot_contas_pagar??0;
+$tot_saida=$tot_saida??0;
+$saldo=$saldo??0;
+$tot_geral_entrada_sem_emprestimo=$tot_geral_entrada_sem_emprestimo??0;
+$tot_geral_emprestimos=$tot_geral_emprestimos??0;
 // Aggregate each financial table once for the requested months instead of repeating per-month scans.
 $financeMonths=array();
 for($offset=$per_meses-1;$offset>=0;$offset--)$financeMonths[]=date('Y-m',strtotime("-$offset month"));
