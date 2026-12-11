@@ -10,6 +10,8 @@ block=shell[start:end]
 with tempfile.TemporaryDirectory(prefix='mka-offline-install-')as tmp:
  root=Path(tmp);package=root/'package';target=root/'admin/addons';backup=root/'backup'
  (backup/'addons').mkdir(parents=True)
+ (package/'scripts').mkdir()
+ (package/'scripts/install-art-pdf.sh').write_text('#!/bin/sh\nexit 0\n')
  for name in ['rel_clientes','graf_faturamento','rel_cli_offline','clientes_score','rel_plano','rel_bloqueados','rel_desativados']:
   d=package/'addons'/name;d.mkdir(parents=True);(d/'index.php').write_text('<?php // fixture')
  critical=['rel_cli_offline/config.php','rel_cli_offline/offline-filters.php','rel_cli_offline/offline-settings.php','rel_cli_offline/offline-disconnect.php','rel_desativados/index.php','rel_desativados/config.php','rel_desativados/registrar_retirada.php']
@@ -22,3 +24,4 @@ with tempfile.TemporaryDirectory(prefix='mka-offline-install-')as tmp:
  assert (d/'preferences.json').read_text()=='{"keep":"existing"}'
  for name in critical:assert (target/name).is_file()
  print('PASS actual installer replaces stale Offline config, keeps backup/preferences and installs both report packages')
+
