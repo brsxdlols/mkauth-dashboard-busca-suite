@@ -12,7 +12,8 @@ chdir(__DIR__.'/../dashboard');
 ob_start();
 http_response_code(403);
 mka_admin_session_begin_native();
-require_once __DIR__.'/addons.class.php';
+// Use the installed Dashboard loader; shared has no native addons.class.php.
+require_once __DIR__.'/../dashboard/addons.class.php';
 mka_admin_session_end_native();
 if (!mka_admin_session_start()) {
     ob_end_clean(); mka_admin_session_failure('native_session_unavailable');

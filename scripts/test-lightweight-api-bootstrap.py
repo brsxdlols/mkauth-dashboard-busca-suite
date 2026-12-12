@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory(prefix='mka-light-bootstrap-') as tmp:
   code="session_save_path("+quote(sessions)+");session_name("+quote(cookie)+");session_id($argv[1]);session_start();$_SESSION=array('MKA_Logado'=>true,'MKA_Usuario'=>'fixture_operator','MKA_LLogout'=>time()+(int)$argv[2],'native_untouched'=>'yes','mka_payment_csrf'=>str_repeat('a',48));session_write_close();"
   subprocess.run([PHP,'-r',code,sid,str(delta)],check=True)
  expired=(sessions/'sess_fixture-expired').read_bytes()
- (shared/'addons.class.php').write_text("<?php session_name("+quote(cookie)+");session_start();if(empty($_SESSION['MKA_Logado'])){echo 'NATIVE_DENIED';exit;}",encoding='utf-8')
+ (dashboard/'addons.class.php').write_text("<?php session_name("+quote(cookie)+");session_start();if(empty($_SESSION['MKA_Logado'])){echo 'NATIVE_DENIED';exit;}",encoding='utf-8')
  endpoint="<?php define('KEY2PROVEDOR',"+quote(key)+");define('MKA_ADMIN_LIGHTWEIGHT_API',true);define('MKA_ADMIN_API_TOKEN','mka_payment_csrf');define('MKA_AUTOMATIC_LEGACY_READ',true);session_save_path("+quote(sessions)+");require "+quote(shared/'notification_bootstrap.php')+";echo json_encode(array('session_active'=>session_status()===PHP_SESSION_ACTIVE,'db_connected'=>$conn instanceof mysqli,'csrf_preserved'=>$_SESSION['mka_payment_csrf']===str_repeat('a',48),'native_preserved'=>$_SESSION['native_untouched']==='yes'));"
  (dashboard/'payment_events.php').write_text(endpoint,encoding='utf-8')
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
