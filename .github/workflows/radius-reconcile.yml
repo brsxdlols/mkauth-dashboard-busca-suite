@@ -1,0 +1,34 @@
+name: RADIUS reconciliation regression
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.1', '7.3', '8.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isolated accounting, protocol and installation fixtures
+        run: |
+          sh -n scripts/install-radius-reconcile.sh
+          sh scripts/test-reconcile-install.sh
+          sh scripts/test-reconcile-cron.sh
+          php scripts/test-reconcile-open-batch.php
+          php scripts/test-reconcile-snapshot-race.php
+          php scripts/test-offline-guard.php
+          php scripts/test-radius-status-bootstrap.php
+          python scripts/test-reconcile-performance.py
+          python scripts/test-reconcile-routeros-login.py
+          python scripts/test-ensure-radius-reconcile.py

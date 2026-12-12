@@ -4,7 +4,7 @@ set -eu
 # Verify actual installed artifacts, not only a marker or a version string.
 manifest=/var/lib/mkauth_radius_ppp_reconcile/installed.sha256
 installer_id=$(sha256sum "$0" | cut -d ' ' -f 1)
-configuration_id=$(printf '%s\n' "${MYSQL_HOST:-127.0.0.1}" "${MYSQL_USER:-root}" "${MYSQL_PASS:-vertrigo}" "${MYSQL_DB:-mkradius}" "${API_USER:-mkauth}" "${API_PORT:-8728}" "${FALLBACK_API_PASS:-123456}" "${PPP_SERVICES:-pppoe}" "${CRON_INTERVAL:-*/2 * * * *}" | sha256sum | cut -d ' ' -f 1)
+configuration_id=$(printf '%s\n' "${MYSQL_HOST:-127.0.0.1}" "${MYSQL_USER:-root}" "${MYSQL_PASS:-vertrigo}" "${MYSQL_DB:-mkradius}" "${API_USER:-mkauth}" "${API_PORT:-8728}" "${FALLBACK_API_PASS:-123456}" "${PPP_SERVICES:-pppoe}" "${CRON_INTERVAL:-preserve-current}" | sha256sum | cut -d ' ' -f 1)
 if [ -f "$manifest" ] && [ -f "$manifest.installer" ] &&
    [ "$(cat "$manifest.installer")" = "$installer_id" ] &&
    [ -f "$manifest.configuration" ] &&
@@ -47,7 +47,28 @@ API_USER="${API_USER:-mkauth}"
 API_PORT="${API_PORT:-8728}"
 FALLBACK_API_PASS="${FALLBACK_API_PASS:-123456}"
 PPP_SERVICES="${PPP_SERVICES:-pppoe}"
-CRON_INTERVAL="${CRON_INTERVAL:-*/2 * * * *}"
+# BEGIN MKA-CRON-PRESERVE
+mka_reconcile_schedule() {
+  schedule_file=$1
+  if [ -n "${CRON_INTERVAL:-}" ]; then
+    resolved_schedule=$CRON_INTERVAL
+  elif [ -f "$schedule_file" ]; then
+    # Preserve exactly one existing suite reconcile job. Never evaluate cron text.
+    resolved_schedule=$(awk '$0 !~ /^[[:space:]]*#/ && $6 == "root" && /mkauth_radius_ppp_reconcile[.]php/ {print $1" "$2" "$3" "$4" "$5}' "$schedule_file")
+    [ -n "$resolved_schedule" ] || { echo 'Agendamento existente desconhecido; preservado. Informe CRON_INTERVAL explicitamente.' >&2; return 1; }
+  else
+    # Stable local spread without DNS/network access. Only a new installation receives this default.
+    schedule_seed=0
+    if [ -r /etc/machine-id ]; then schedule_seed=$(cksum /etc/machine-id | awk '{print $1 % 10}'); fi
+    resolved_schedule=$(awk -v start="$schedule_seed" 'BEGIN {for(i=start;i<60;i+=10)printf "%s%d",i==start?"":",",i;print " * * * *"}')
+  fi
+  printf '%s\n' "$resolved_schedule" | awk 'NF!=5 {exit 1} {for(i=1;i<=5;i++)if($i !~ /^[0-9*,\/-]+$/)exit 1} END {if(NR!=1)exit 1}' || {
+    echo 'Agendamento invalido ou ambiguo; nenhum cron substituido.' >&2; return 1;
+  }
+  printf '%s\n' "$resolved_schedule"
+}
+# END MKA-CRON-PRESERVE
+CRON_INTERVAL=$(mka_reconcile_schedule "$CRON_FILE")
 
 mkdir -p "$SCRIPT_DIR" "$BACKUP_DIR" "$STATE_DIR" "$DASHBOARD_DIR"
 chmod 755 "$STATE_DIR"
@@ -86,6 +107,16 @@ if [ -f "$SCRIPT_DIR/mkauth_radius_offline_guard.php" ]; then
 fi
 cat > "$SCRIPT_DIR/mkauth_radius_offline_guard.php.next" <<'GUARD_PHP'
 <?php
+function mka_reconcile_execute($statement) {
+    if (!isset($GLOBALS['mka_reconcile_query_count'])) $GLOBALS['mka_reconcile_query_count'] = 0;
+    $GLOBALS['mka_reconcile_query_count']++;
+    return $statement->execute();
+}
+function mka_reconcile_query($db, $sql) {
+    if (!isset($GLOBALS['mka_reconcile_query_count'])) $GLOBALS['mka_reconcile_query_count'] = 0;
+    $GLOBALS['mka_reconcile_query_count']++;
+    return $db->query($sql);
+}
 function offline_guard_path($router) {
     global $cfg;
     return dirname($cfg['state_file']) . '/offline-' . md5($router) . '.json';
@@ -93,7 +124,49 @@ function offline_guard_path($router) {
 function offline_guard_reset($router, $apply) {
     if ($apply) file_put_contents(offline_guard_path($router), '{}', LOCK_EX);
 }
+function offline_guard_signature($row) {
+    $fields = array($row['acctsessionid'], $row['acctstarttime'], $row['acctupdatetime'], $row['username']);
+    $encoded = json_encode($fields);
+    // Preserve existing signatures for valid UTF-8; retain exact bytes otherwise.
+    return hash('sha256', $encoded === false ? "php-serialize-v1\0" . serialize($fields) : $encoded);
+}
+function offline_guard_confirmation_window($cronText = null) {
+    // Derive only a bounded grace from a recognized root-owned frequent cron.
+    // Unknown schedules retain the original conservative 600-second policy.
+    if ($cronText === null) {
+        $path = '/etc/cron.d/mkauth-radius-ppp-reconcile';
+        if (is_link($path) || !is_file($path)) return 600;
+        $info = stat($path);
+        if (!$info || $info['uid'] !== 0 || ($info['mode'] & 0022) || $info['size'] > 65536) return 600;
+        $cronText = file_get_contents($path);
+        if (!is_string($cronText)) return 600;
+    }
+    $jobs = array();
+    foreach (explode("\n", $cronText) as $line) {
+        $line = trim(explode('#', $line, 2)[0]);
+        if ($line === '' || strpos($line, 'mkauth_radius_ppp_reconcile.php') === false) continue;
+        $parts = preg_split('/\s+/', $line, 7);
+        if (count($parts) !== 7 || $parts[5] !== 'root' || array_slice($parts, 1, 4) !== array('*','*','*','*') || !preg_match('/(?:^|\s)(?:\/[^\s]+\/)?php[0-9.]*\s/', $parts[6]) || !preg_match('/(?:^|[\/"\s])mkauth_radius_ppp_reconcile\.php(?:["\s]|$)/', $parts[6]) || !preg_match('/(?:^|\s)--apply(?:\s|$)/', $parts[6])) return 600;
+        $jobs[] = $parts[0];
+    }
+    if (count($jobs) !== 1) return 600;
+    $field = $jobs[0]; $minutes = array();
+    if ($field === '*') $minutes = range(0, 59);
+    elseif (preg_match('/^\*\/([1-9]|[1-5][0-9])$/D', $field, $m)) $minutes = range(0, 59, (int)$m[1]);
+    elseif (preg_match('/^[0-9]+(?:,[0-9]+)*$/D', $field)) {
+        foreach (explode(',', $field) as $minute) { if ((int)$minute > 59) return 600; $minutes[] = (int)$minute; }
+        $minutes = array_values(array_unique($minutes)); sort($minutes, SORT_NUMERIC);
+    } else return 600;
+    $maxGap = 0; $count = count($minutes);
+    foreach ($minutes as $i => $minute) $maxGap = max($maxGap, ($i+1 < $count ? $minutes[$i+1] : $minutes[0]+60) - $minute);
+    if ($maxGap > 15) return 600;
+    return max(600, $maxGap * 60 + 120);
+}
 function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
+    global $cfg;
+    $window = isset($cfg['offline_confirmation_window']) ? $cfg['offline_confirmation_window'] : offline_guard_confirmation_window();
+    if (!is_int($window) || $window < 600 || $window > 1800) $window = 600;
+    $stats['offline_confirmation_window_seconds'] = $window;
     $present = array();
     foreach ($active as $ppp) {
         if (!isset($ppp['name'], $ppp['service']) || trim($ppp['name']) === '') {
@@ -111,7 +184,7 @@ function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
     }
     $stmt = $db->prepare("SELECT * FROM radacct WHERE nasipaddress=? AND acctstoptime IS NULL AND framedprotocol='PPP' AND (nasporttype='Ethernet' OR nasportid='Clientes')");
     $stmt->bind_param('s', $router);
-    $stmt->execute();
+    mka_reconcile_execute($stmt);
     $result = $stmt->get_result();
     $rows = array(); $logins = array(); $absent = array();
     while ($row = $result->fetch_assoc()) {
@@ -136,9 +209,9 @@ function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
         $lastTime = strtotime($last);
         if (!$lastTime || $lastTime > $now - 180) continue;
         $key = (string)$row['radacctid'];
-        $signature = hash('sha256', json_encode(array($row['acctsessionid'], $row['acctstarttime'], $row['acctupdatetime'], $row['username'])));
+        $signature = offline_guard_signature($row);
         $prior = isset($previous[$key]) ? $previous[$key] : null;
-        $validPrior = $prior && $prior['signature'] === $signature && $prior['seen'] >= $now - 600;
+        $validPrior = is_array($prior) && isset($prior['signature'],$prior['seen'],$prior['first']) && $prior['signature'] === $signature && is_int($prior['seen']) && is_int($prior['first']) && $prior['first'] > 0 && $prior['first'] <= $prior['seen'] && $prior['seen'] <= $now && $prior['seen'] >= $now - $window;
         $first = $validPrior ? $prior['first'] : $now;
         $next[$key] = array('signature' => $signature, 'first' => $first, 'seen' => $now);
         if (!$validPrior || $now - $first < 120) {
@@ -150,13 +223,17 @@ function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
         $backup = dirname($path) . '/offline-rollback-' . date('Ymd') . '.jsonl';
         $record = array('captured_at' => date('c'), 'row' => $row);
         $encoded = json_encode($record);
+        if ($encoded === false) {
+            // Same exact-byte format already used by the reopen rollback log.
+            $encoded = json_encode(array('captured_at' => date('c'), 'row_php_base64' => base64_encode(serialize($row))));
+        }
         if ($encoded === false || file_put_contents($backup, $encoded . "\n", FILE_APPEND | LOCK_EX) === false) {
             throw new RuntimeException('Offline rollback backup failed');
         }
         chmod($backup, 0600);
         $update = $db->prepare("UPDATE radacct SET acctstoptime=COALESCE(acctupdatetime,acctstarttime), acctterminatecause='Lost-Service' WHERE radacctid=? AND nasipaddress=? AND acctstoptime IS NULL AND acctsessionid=? AND acctupdatetime <=> ? AND acctstarttime <=> ?");
-        $update->bind_param('issss', $row['radacctid'], $router, $row['acctsessionid'], $row['acctupdatetime'], $row['acctstarttime']);
-        $update->execute();
+        $update->bind_param('sssss', $row['radacctid'], $router, $row['acctsessionid'], $row['acctupdatetime'], $row['acctstarttime']);
+        mka_reconcile_execute($update);
         if ($update->affected_rows === 1) {
             if (!isset($stats['closed'])) $stats['closed'] = 0;
             $stats['closed']++;
@@ -183,6 +260,8 @@ cat > "$SCRIPT_FILE.next" <<'PHP'
 error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);
 ini_set('display_errors', '0');
 umask(0077);
+$mkaReconcileStarted = microtime(true);
+$mka_reconcile_query_count = 0;
 
 $cfg = array(
     'mysql_host' => getenv('MYSQL_HOST') ?: '127.0.0.1',
@@ -207,6 +286,40 @@ $onlyRouter = null;
 foreach ($argv as $arg) {
     if (strpos($arg, '--login=') === 0) $onlyLogin = strtolower(trim(substr($arg, 8)));
     if (strpos($arg, '--router=') === 0) $onlyRouter = trim(substr($arg, 9));
+}
+
+// mka-batch-open-v1: one open-accounting snapshot per NAS. Unusual bytes use the legacy SQL comparison.
+function mka_reconcile_open_index($rows, $collationSafe = true) {
+    $index = array(); $safe = (bool)$collationSafe;
+    foreach ($rows as $row) {
+        if ($row['username'] === null || $row['acctsessionid'] === null) continue;
+        if (!preg_match('/^[0-9]+$/D', (string)$row['radacctid'])) { $safe = false; continue; }
+        $user = (string)$row['username']; $session = (string)$row['acctsessionid'];
+        if (preg_match('/[^\x20-\x7e]/', $user.$session)) { $safe = false; continue; }
+        $user = strtolower(trim($user, " "));
+        // SQL REPLACE is case-sensitive; preserve its semantics, including the uppercase 0X case.
+        $session = rtrim(strtolower(str_replace('0x', '', $session)), " ");
+        $key = strlen($user).':'.$user.$session;
+        if (!isset($index[$key]) || mka_reconcile_id_after($row['radacctid'], $index[$key]['radacctid'])) $index[$key] = $row;
+    }
+    return array('safe'=>$safe, 'rows'=>$index);
+}
+function mka_reconcile_open_find($index, $user, $session) {
+    if (!$index['safe'] || preg_match('/[^\x20-\x7e]/', $user.$session)) return false;
+    $key = strlen($user).':'.$user.rtrim($session, " ");
+    return isset($index['rows'][$key]) ? $index['rows'][$key] : null;
+}
+
+function mka_reconcile_id_after($candidate, $previous) {
+    $candidate = ltrim((string)$candidate, '0'); $previous = ltrim((string)$previous, '0');
+    return strlen($candidate) > strlen($previous) || (strlen($candidate) === strlen($previous) && strcmp($candidate, $previous) > 0);
+}
+function mka_reconcile_batch_collation($columns) {
+    $allowed = array('latin1_swedish_ci','latin1_general_ci','latin1_bin','utf8_general_ci','utf8_unicode_ci','utf8_bin','utf8mb4_general_ci','utf8mb4_unicode_ci','utf8mb4_bin','ascii_general_ci','ascii_bin');
+    foreach (array('username','acctsessionid') as $column) {
+        if (!isset($columns[$column]) || !in_array($columns[$column], $allowed, true)) return false;
+    }
+    return true;
 }
 
 function log_line($msg) {
@@ -263,15 +376,15 @@ class RouterosMiniApi {
 
         $this->writeSentence(array('/login', '=name=' . $user, '=password=' . $pass));
         $reply = $this->readReply();
-        if ($this->hasDone($reply)) return true;
-
+        // mka-routeros-login-v2: a challenge !done is not authenticated yet.
         $challenge = $this->findRet($reply);
         if ($challenge !== '') {
+            if (!preg_match('/^[a-fA-F0-9]{32}$/D', $challenge)) { $this->disconnect(); return false; }
             $response = '00' . md5(chr(0) . $pass . pack('H*', $challenge));
             $this->writeSentence(array('/login', '=name=' . $user, '=response=' . $response));
             $reply = $this->readReply();
-            if ($this->hasDone($reply)) return true;
         }
+        if ($this->hasDone($reply)) return true;
 
         $this->disconnect();
         return false;
@@ -304,10 +417,12 @@ class RouterosMiniApi {
     }
 
     private function hasDone($reply) {
+        $done = false;
         foreach ($reply as $sentence) {
-            if (isset($sentence[0]) && $sentence[0] === '!done') return true;
+            if (isset($sentence[0]) && in_array($sentence[0], array('!trap','!fatal'), true)) return false;
+            if (isset($sentence[0]) && $sentence[0] === '!done') $done = true;
         }
-        return false;
+        return $done;
     }
 
     private function findRet($reply) {
@@ -397,7 +512,7 @@ $db->set_charset('latin1');
 
 $nasRows = array();
 $sql = "SELECT nasname, shortname, senha FROM nas WHERE nasname IS NOT NULL AND nasname <> '' ORDER BY nasname";
-$res = $db->query($sql);
+$res = mka_reconcile_query($db, $sql);
 if (!$res) {
     log_line('ERROR nas_query ' . $db->error);
     exit(2);
@@ -407,9 +522,19 @@ while ($row = $res->fetch_assoc()) {
     $nasRows[] = $row;
 }
 
-$stats = array('routers_ok' => 0, 'routers_fail' => 0, 'active_seen' => 0, 'already_online' => 0, 'accounting_stale' => 0, 'reopened' => 0, 'inserted' => 0, 'errors' => 0);
+$stats = array('routers_ok' => 0, 'routers_fail' => 0, 'active_seen' => 0, 'already_online' => 0, 'accounting_stale' => 0, 'reopened' => 0, 'inserted' => 0, 'errors' => 0, 'open_rows_loaded' => 0);
 $failedRouters = array();
 $allowedServices = allowed_ppp_services($cfg['ppp_services']);
+
+$batchCollationRows = array();
+try {
+    $batchMetadata = mka_reconcile_query($db, "SELECT COLUMN_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='radacct' AND COLUMN_NAME IN ('username','acctsessionid')");
+    if ($batchMetadata) while ($column = $batchMetadata->fetch_assoc()) $batchCollationRows[$column['COLUMN_NAME']] = $column['COLLATION_NAME'];
+} catch (Throwable $error) { /* Preserve the legacy SQL path when metadata is unavailable. */ }
+$batchCollationSafe = mka_reconcile_batch_collation($batchCollationRows);
+$stats['batch_supported_collation'] = $batchCollationSafe;
+$stats['batch_fallback_lookups'] = 0;
+$stats['batch_missing_rechecks'] = 0;
 
 foreach ($nasRows as $nas) {
     $router = $nas['nasname'];
@@ -452,6 +577,15 @@ foreach ($nasRows as $nas) {
     }
     $stats['routers_ok']++;
     offline_guard($db, $router, $active, $apply, $onlyLogin, $stats);
+    $openStmt = $db->prepare("SELECT radacctid, username, acctsessionid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE nasipaddress=? AND acctstoptime IS NULL");
+    if (!$openStmt) throw new RuntimeException('Open accounting snapshot prepare failed');
+    $openStmt->bind_param('s', $router);
+    if (!mka_reconcile_execute($openStmt)) throw new RuntimeException('Open accounting snapshot failed');
+    $openRows = array(); $openResult = $openStmt->get_result();
+    while ($openRow = $openResult->fetch_assoc()) $openRows[] = $openRow;
+    $stats['open_rows_loaded'] += count($openRows);
+    $openStmt->close(); $openIndex = mka_reconcile_open_index($openRows, $batchCollationSafe); unset($openRows);
+
 
     foreach ($active as $ppp) {
         if (!isset($ppp['name'])) continue;
@@ -471,16 +605,22 @@ foreach ($nasRows as $nas) {
 
         // mka-session-identity-v1: old NAS/session records do not prove this session is online.
         if ($session === '') { log_line("SKIP_MISSING_SESSION login=$login router=$router"); continue; }
+        $online = mka_reconcile_open_find($openIndex, $login, $session);
+        // Recheck a snapshot miss immediately: accounting may have arrived after the batch read.
+        if ($online === false || $online === null) {
+            if ($online === false) $stats['batch_fallback_lookups']++;
+            else $stats['batch_missing_rechecks']++;
         $stmt = $db->prepare("SELECT radacctid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NULL ORDER BY radacctid DESC LIMIT 1");
         $stmt->bind_param('sss', $login, $router, $session);
-        $stmt->execute();
+        mka_reconcile_execute($stmt);
         $online = $stmt->get_result()->fetch_assoc();
         $stmt->close();
+        }
         if ($online) {
             $stats['already_online']++;
             // Stale accounting is diagnostic; it does not make an open session closed.
             if (!empty($online['accounting_stale'])) $stats['accounting_stale']++;
-            log_line("ONLINE_OK login=$login router=$router radacctid={$online['radacctid']}");
+            if (getenv('RECONCILE_VERBOSE') === '1' || !empty($online['accounting_stale'])) log_line("ONLINE_OK login=$login router=$router radacctid={$online['radacctid']}");
             continue;
         }
 
@@ -488,7 +628,7 @@ foreach ($nasRows as $nas) {
         if ($session !== '') {
             $stmt = $db->prepare("SELECT * FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NOT NULL ORDER BY radacctid DESC LIMIT 1");
             $stmt->bind_param('sss', $login, $router, $session);
-            $stmt->execute();
+            mka_reconcile_execute($stmt);
             $stopped = $stmt->get_result()->fetch_assoc();
             $stmt->close();
         }
@@ -506,7 +646,7 @@ foreach ($nasRows as $nas) {
                 chmod($rollbackFile, 0600);
                 $stmt = $db->prepare("UPDATE radacct SET acctstoptime = NULL, acctterminatecause = NULL, acctupdatetime = NOW(), acctsessiontime = ?, framedipaddress = ?, callingstationid = ?, acctsessionid = IF(? <> '', ?, acctsessionid) WHERE radacctid = ? AND acctstoptime IS NOT NULL AND acctstoptime <=> ? AND acctupdatetime <=> ?");
                 $stmt->bind_param('issssiss', $sessionSeconds, $address, $caller, $session, $session, $stopped['radacctid'], $stopped['acctstoptime'], $stopped['acctupdatetime']);
-                if (!$stmt->execute()) {
+                if (!mka_reconcile_execute($stmt)) {
                     $stats['errors']++;
                     log_line("ERROR_REOPEN login=$login radacctid={$stopped['radacctid']} error={$stmt->error}");
                 } elseif ($stmt->affected_rows === 1) {
@@ -516,14 +656,14 @@ foreach ($nasRows as $nas) {
             }
         } else {
             // Accounting timestamps use the database clock, without changing server timezone.
-            $clock = $db->query('SELECT DATE_SUB(NOW(),INTERVAL '.(int)$sessionSeconds.' SECOND) AS started')->fetch_assoc();
+            $clock = mka_reconcile_query($db, 'SELECT DATE_SUB(NOW(),INTERVAL '.(int)$sessionSeconds.' SECOND) AS started')->fetch_assoc();
             $startTime = $clock['started'];
             $unique = md5($router . '|' . $session . '|' . $login . '|' . $startTime);
             log_line(($apply ? 'INSERT' : 'DRY_INSERT') . " login=$login router=$router session=$session ip=$address caller=\"$caller\" uptime=$uptime start=\"$startTime\"");
             if ($apply) {
                 $stmt = $db->prepare("INSERT INTO radacct (acctsessionid, acctuniqueid, username, nasipaddress, nasportid, acctstarttime, acctupdatetime, acctsessiontime, acctauthentic, acctinputoctets, acctoutputoctets, callingstationid, servicetype, framedprotocol, framedipaddress) VALUES (?, ?, ?, ?, 'Clientes', ?, NOW(), ?, 'RADIUS', 0, 0, ?, 'Framed-User', 'PPP', ?)");
                 $stmt->bind_param('ssssssss', $session, $unique, $login, $router, $startTime, $sessionSeconds, $caller, $address);
-                if (!$stmt->execute()) {
+                if (!mka_reconcile_execute($stmt)) {
                     $stats['errors']++;
                     log_line("ERROR_INSERT login=$login error={$stmt->error}");
                 } else {
@@ -535,6 +675,9 @@ foreach ($nasRows as $nas) {
     }
 }
 
+$stats['duration_seconds'] = round(microtime(true) - $mkaReconcileStarted, 3);
+$stats['sql_statements_attempted'] = $mka_reconcile_query_count;
+$stats['records_corrected'] = $stats['inserted'] + $stats['reopened'] + (isset($stats['closed']) ? $stats['closed'] : 0);
 $status = array(
     'generated_at' => date('Y-m-d H:i:s'),
     'apply' => $apply,
@@ -560,6 +703,11 @@ mv "$SCRIPT_FILE.next" "$SCRIPT_FILE"
 
 cat > "$DASHBOARD_STATUS" <<'PHP'
 <?php
+define('MKA_ADMIN_LIGHTWEIGHT_API', true);
+$bootstrap=__DIR__.'/../shared/notification_bootstrap.php';
+if(!is_file($bootstrap))$bootstrap=__DIR__.'/addons/shared/notification_bootstrap.php';
+if(!is_file($bootstrap)){http_response_code(503);header('Content-Type: application/json; charset=utf-8');echo '{"ok":false,"error":"Administrative bootstrap unavailable"}';exit;}
+require $bootstrap;
 header('Content-Type: application/json; charset=utf-8');
 $file = '/var/lib/mkauth_radius_ppp_reconcile/status.json';
 if (!is_file($file)) {

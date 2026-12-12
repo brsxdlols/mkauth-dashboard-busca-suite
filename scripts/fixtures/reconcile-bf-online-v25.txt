@@ -1,0 +1,16 @@
+        // BF-RADIUS-PERFORMANCE-V2.5
+        // Indexed fast path with original normalization.
+        $stmt = $db->prepare("SELECT radacctid FROM radacct WHERE username = ? AND LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NULL AND COALESCE(acctupdatetime,acctstarttime) >= DATE_SUB(NOW(),INTERVAL 3 MINUTE) ORDER BY radacctid DESC LIMIT 1");
+        $stmt->bind_param('ssss', $login, $login, $router, $session);
+        $stmt->execute();
+        $online = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        // Preserve compatibility with noncanonical legacy records.
+        if (!$online) {
+            $stmt = $db->prepare("SELECT radacctid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,'0x','')) = ? AND acctstoptime IS NULL ORDER BY radacctid DESC LIMIT 1");
+        $stmt->bind_param('sss', $login, $router, $session);
+        $stmt->execute();
+        $online = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        }

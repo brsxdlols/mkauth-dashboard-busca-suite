@@ -2,6 +2,9 @@
 """Provision missing reconciliation artifacts; never execute accounting at installation."""
 import argparse
 import json
+import hashlib
+import tempfile
+import os
 from pathlib import Path
 import re
 import shutil
@@ -14,14 +17,31 @@ GUARD = 'mkauth_radius_offline_guard.php'
 
 
 def active_cron(text, worker):
+    mentions = 0
+    matches = 0
     for line in text.splitlines():
         parts = line.strip().split(None, 6)
         if len(parts) == 7 and not line.lstrip().startswith('#') and parts[5] == 'root':
+            worker_call = re.search(r'(?:^|[\s"\'])' + re.escape(str(worker)) + r'(?:[\s"\']|$)', parts[6])
+            if worker_call: mentions += 1
             schedule = all(re.fullmatch(r'[0-9*/,-]+', field) for field in parts[:5])
             php_call = re.search(r'(?:^|\s)(?:/[^\s]+/)?php(?:[0-9.]*)?\s', parts[6])
-            if schedule and php_call and re.search(r'(?:^|[\s"\'])' + re.escape(str(worker)) + r'(?:[\s"\']|$)', parts[6]) and '--apply' in parts[6]:
-                return True
-    return False
+            if schedule and php_call and worker_call and re.search(r'(?:^|\s)--apply(?:\s|$)',parts[6]):
+                matches += 1
+    return matches == 1 and mentions == 1
+
+
+def new_schedule():
+    explicit = os.environ.get('CRON_INTERVAL', '').strip()
+    if explicit:
+        if not re.fullmatch(r'[0-9*/,-]+(?: +[0-9*/,-]+){4}', explicit):
+            raise RuntimeError('CRON_INTERVAL invalido')
+        return explicit
+    seed = 0
+    if Path('/etc/machine-id').is_file():
+        result = subprocess.run(['cksum', '/etc/machine-id'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=2)
+        seed = int(result.stdout.split()[0]) % 10
+    return ','.join(str(minute) for minute in range(seed, 60, 10)) + ' * * * *'
 
 
 def ensure(scripts, backup, cron_dir, state, admin):
@@ -29,8 +49,9 @@ def ensure(scripts, backup, cron_dir, state, admin):
     guard = scripts / GUARD
     cron = cron_dir / 'mkauth-radius-ppp-reconcile'
     status = admin / 'addons/dashboard/radius_status.php'
+    native_status = admin / 'radius_status.php'
     maintenance = scripts / 'mkauth-radacct-maintenance.sh'
-    for path in (scripts, backup, cron_dir, state, admin, worker, guard, cron, status, maintenance):
+    for path in (scripts, backup, cron_dir, state, admin, worker, guard, cron, status, native_status, maintenance):
         if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
             raise RuntimeError('Caminho simbolico recusado: ' + str(path))
     if (cron_dir / 'sistel-radius-ppp-reconcile').exists():
@@ -40,7 +61,7 @@ def ensure(scripts, backup, cron_dir, state, admin):
         raise RuntimeError('Cron existente sem chamada ativa ao reconciliador; preservado para revisao.')
     backup.mkdir(parents=True, exist_ok=True)
     backup.chmod(0o700)
-    artifacts = (worker, guard, cron, status, maintenance)
+    artifacts = (worker, guard, cron, status, maintenance, native_status)
     metadata = []
     for i, path in enumerate(artifacts):
         row = {'path': str(path), 'existed': path.exists()}
@@ -68,8 +89,17 @@ def ensure(scripts, backup, cron_dir, state, admin):
         if path.suffix == '.php':
             subprocess.run(['php', '-l', str(staged)], check=True)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(staged.read_bytes())
-        path.chmod(mode)
+        previous = path.stat() if path.exists() else None
+        fd, temporary = tempfile.mkstemp(prefix='.suite-reconcile-', dir=str(path.parent))
+        try:
+            with os.fdopen(fd, 'wb') as output:
+                output.write(staged.read_bytes())
+            os.chmod(temporary, (previous.st_mode & 0o7777) if previous else mode)
+            if previous is not None:
+                os.chown(temporary, previous.st_uid, previous.st_gid)
+            os.replace(temporary, str(path))
+        finally:
+            if os.path.exists(temporary): os.unlink(temporary)
 
     if worker.exists():
         subprocess.run([sys.executable, str(HERE / 'upgrade-offline-confirmation.py'), str(scripts), str(backup / 'upgrade')], check=True)
@@ -85,11 +115,20 @@ def ensure(scripts, backup, cron_dir, state, admin):
     state.chmod(0o755)
     if not cron.exists():
         install(cron, 'SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n'
-                + '*/2 * * * * root /usr/bin/php "' + str(worker) + '" --apply >/dev/null 2>&1\n', 0o600)
+                + new_schedule() + ' root /usr/bin/php "' + str(worker) + '" --apply >/dev/null 2>&1\n', 0o600)
     # The source has two PHP heredocs: runtime first, status endpoint second.
-    if not status.exists():
-        blocks = re.findall(r"<<'PHP'\n(.*?)\nPHP\n", source, re.S)
-        install(status, blocks[1] + '\n', 0o644)
+    blocks = re.findall(r"<<'PHP'\n(.*?)\nPHP\n", source, re.S)
+    # Repair an existing native alias as well, without creating another alias.
+    for endpoint in (status, native_status):
+        if not endpoint.exists():
+            if endpoint == status: install(endpoint, blocks[1] + '\n', 0o644)
+            continue
+        prior_status = endpoint.read_bytes().replace(b'\r\n', b'\n').rstrip(b'\n')
+        known_legacy = '5ed0c828115e0d0f0c99f30ea99d0da3720faac70ed4d1910289c19b3f61ceae'
+        if hashlib.sha256(prior_status).hexdigest() == known_legacy:
+            install(endpoint, blocks[1] + '\n', 0o644)
+        elif prior_status != blocks[1].encode('utf-8'):
+            print('[aviso] Endpoint de status customizado preservado; autenticação requer revisão.')
     install(maintenance, (HERE / 'radacct-maintenance.sh').read_text(encoding='utf-8'), 0o700)
     for path in (worker, guard, status):
         if not path.is_file():
@@ -97,7 +136,7 @@ def ensure(scripts, backup, cron_dir, state, admin):
         subprocess.run(['php', '-l', str(path)], check=True)
     if not active_cron(cron.read_text(), worker):
         raise RuntimeError('Agendamento nao confirmado.')
-    print('[reconcile] OK: worker, guarda e cron ativos conferidos. Agendamento existente preservado ou criado a cada 2 minutos; nenhuma sessao alterada pelo instalador.')
+    print('[reconcile] OK: worker, guarda e cron ativos conferidos. Agendamento existente preservado; novas instalacoes distribuídas a cada 10 minutos; nenhuma sessao alterada pelo instalador.')
 
 
 if __name__ == '__main__':

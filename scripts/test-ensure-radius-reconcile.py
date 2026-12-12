@@ -11,7 +11,20 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+LEGACY_STATUS = "<?php\nheader('Content-Type: application/json; charset=utf-8');\n$file = '/var/lib/mkauth_radius_ppp_reconcile/status.json';\nif (!is_file($file)) {\n    echo json_encode(array('ok' => true, 'message' => 'Sem status gerado ainda', 'failed_routers' => array()));\n    exit;\n}\n$raw = file_get_contents($file);\n$data = json_decode($raw, true);\nif (!is_array($data)) {\n    echo json_encode(array('ok' => false, 'message' => 'Status invalido', 'failed_routers' => array()));\n    exit;\n}\n$data['ok'] = empty($data['failed_routers']);\necho json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);\n"
+
 class BootstrapTests(unittest.TestCase):
+    def test_native_status_alias_protected_when_present(self):
+        self.ensure()
+        alias=self.admin/'radius_status.php'
+        self.assertFalse(alias.exists())
+        alias.write_text(LEGACY_STATUS);alias.chmod(0o640)
+        self.ensure()
+        self.assertIn('notification_bootstrap.php',alias.read_text())
+        self.assertEqual(alias.stat().st_mode&0o7777,0o640)
+        alias.write_text('<?php // provider custom alias')
+        self.ensure()
+        self.assertEqual(alias.read_text(),'<?php // provider custom alias')
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -29,7 +42,11 @@ class BootstrapTests(unittest.TestCase):
         worker = self.scripts / module.WORKER
         before = worker.read_bytes()
         cron = self.crons / 'mkauth-radius-ppp-reconcile'
-        custom = cron.read_text().replace('*/2', '*/3').replace('/usr/bin/php', 'API_PORT=9876 /usr/bin/php')
+        custom = cron.read_text()
+        lines = custom.splitlines()
+        lines[-1] = '3,13,23,33,43,53 * * * * ' + lines[-1].split(None, 5)[5]
+        custom = '\n'.join(lines) + '\n'
+        custom = custom.replace('/usr/bin/php', 'API_PORT=9876 /usr/bin/php')
         cron.write_text(custom)
         self.ensure()
         self.assertEqual(worker.read_bytes(), before)
@@ -74,8 +91,25 @@ class BootstrapTests(unittest.TestCase):
         self.assertFalse((self.scripts / module.WORKER).exists())
         self.assertFalse((self.crons / 'mkauth-radius-ppp-reconcile').exists())
 
+    def test_atomic_status_preserves_mode_and_owner(self):
+        self.ensure()
+        status = self.admin / 'addons/dashboard/radius_status.php'
+        original = status.stat()
+        status.write_text(LEGACY_STATUS)
+        status.chmod(0o640)
+        # Upgrade the known unprotected endpoint, keeping its stricter file mode.
+        self.ensure()
+        self.assertEqual(status.stat().st_mode & 0o7777, 0o640)
+        self.assertEqual(status.stat().st_uid, original.st_uid)
+        self.assertIn('notification_bootstrap.php', status.read_text())
+        self.assertFalse(list(status.parent.glob('.suite-reconcile-*')))
+
     def test_cron_requires_php_and_apply(self):
         worker = self.scripts / module.WORKER
+        valid='*/10 * * * * root php "' + str(worker) + '" --apply'
+        self.assertTrue(module.active_cron(valid,worker))
+        self.assertFalse(module.active_cron(valid+'\n'+valid,worker))
+        self.assertFalse(module.active_cron(valid.replace('--apply','--apply-invalid'),worker))
         self.assertFalse(module.active_cron('* * * * * root echo "' + str(worker) + '" --apply', worker))
         self.assertFalse(module.active_cron('* * * * * root php "' + str(worker) + '"', worker))
         self.assertFalse(module.active_cron('# */2 * * * * root php "' + str(worker) + '" --apply', worker))

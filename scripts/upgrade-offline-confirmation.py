@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Upgrade an existing reconciler without running it or changing its cron."""
-import pathlib, re, shutil, subprocess, sys
+import pathlib, re, shutil, subprocess, sys, os, tempfile
 from reconcile_session_identity import patch_session_identity
+from reconcile_performance import patch_reconcile_performance
 scripts=pathlib.Path(sys.argv[1]); backup=pathlib.Path(sys.argv[2])
 target=scripts/'mkauth_radius_ppp_reconcile.php'
 if not target.is_file():
@@ -19,6 +20,7 @@ if 'flock(' not in text:
     text=text.replace('$onlyLogin = null;', "$runLock=fopen('/var/lib/mkauth_radius_ppp_reconcile/run.lock','c');\nif(!$runLock || !flock($runLock,LOCK_EX|LOCK_NB))exit(0);\n$onlyLogin = null;",1)
 try:
     text=patch_session_identity(text)
+    text=patch_reconcile_performance(text,source)
 except ValueError as error:
     print('[reconcile] Formato desconhecido preservado: '+str(error));sys.exit(1)
 helper=scripts/'mkauth_radius_offline_guard.php'
@@ -30,5 +32,27 @@ for f in (target,helper):
 for name,data in (('reconciler.checked.php',text),('guard.checked.php',guard)):
     stage=backup/name;stage.write_text(data);subprocess.run(['php','-l',str(stage)],check=True)
 if target.read_bytes()!=old:raise RuntimeError('Reconciler changed during upgrade')
-helper.write_bytes(guard.encode());helper.chmod(0o600);target.write_bytes(text.encode())
+def atomic_replace(path,data,previous_stat=None):
+    fd,name=tempfile.mkstemp(prefix='.reconcile-',dir=str(path.parent))
+    try:
+        with os.fdopen(fd,'wb') as output: output.write(data)
+        os.chmod(name,(previous_stat.st_mode & 0o7777) if previous_stat else 0o600)
+        if previous_stat is not None: os.chown(name,previous_stat.st_uid,previous_stat.st_gid)
+        os.replace(name,str(path))
+    finally:
+        if os.path.exists(name): os.unlink(name)
+old_helper=helper.read_bytes() if helper.exists() else None
+helper_stat=helper.stat() if helper.exists() else None
+target_stat=target.stat()
+helper_written=False;target_written=False
+try:
+    atomic_replace(helper,guard.encode(),helper_stat);helper_written=True
+    if target.read_bytes()!=old: raise RuntimeError('Reconciler changed before replacement')
+    atomic_replace(target,text.encode(),target_stat);target_written=True
+except Exception:
+    if target_written: atomic_replace(target,old,target_stat)
+    if helper_written:
+        if old_helper is None: helper.unlink()
+        else: atomic_replace(helper,old_helper,helper_stat)
+    raise
 print('[reconcile] Confirmacao offline atualizada; cron existente preservado; nenhuma sessao alterada na instalacao.')
