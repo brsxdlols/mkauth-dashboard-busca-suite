@@ -1,8 +1,16 @@
 """Surgical reconciler optimization. Refuse unknown online SQL; never replace provider cfg."""
 import re, hashlib
 LEGACY_ONLINE = '        $stmt = $db->prepare("SELECT radacctid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE LOWER(TRIM(username)) = ? AND nasipaddress = ? AND LOWER(REPLACE(acctsessionid,\'0x\',\'\')) = ? AND acctstoptime IS NULL ORDER BY radacctid DESC LIMIT 1");\n        $stmt->bind_param(\'sss\', $login, $router, $session);\n        $stmt->execute();\n        $online = $stmt->get_result()->fetch_assoc();\n        $stmt->close();\n'
+# Exact output of the suite's earlier patch_session_identity(). That public
+# upgrade predates accounting_stale being a diagnostic rather than eligibility.
+IDENTITY_V1_ONLINE = LEGACY_ONLINE.replace(
+    'SELECT radacctid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale',
+    'SELECT radacctid'
+).replace('acctstoptime IS NULL ORDER BY', 'acctstoptime IS NULL AND COALESCE(acctupdatetime,acctstarttime) >= DATE_SUB(NOW(),INTERVAL 3 MINUTE) ORDER BY')
 
 def patch_reconcile_performance(text, installer):
+    if text.count(IDENTITY_V1_ONLINE) == 1:
+        text = text.replace(IDENTITY_V1_ONLINE, LEGACY_ONLINE, 1)
     # A verified provider V2.5 patch adds an indexed SELECT before the legacy
     # fallback. Replace the complete recognized lookup, not just its fallback.
     marker = '        // BF-RADIUS-PERFORMANCE-V2.5'
@@ -61,6 +69,9 @@ def patch_reconcile_performance(text, installer):
     if text.count('foreach ($nasRows as $nas) {') != 1:
         raise ValueError('Unknown NAS iteration')
     text = text.replace('foreach ($nasRows as $nas) {', template[a:b]+'foreach ($nasRows as $nas) {', 1)
+    legacy_header = "#!/usr/bin/env php\n<?php\nerror_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);\nini_set('display_errors', '0');\n\n"
+    if 'umask(' not in text and text.startswith(legacy_header):
+        text = text.replace(legacy_header, legacy_header.rstrip('\n')+'\numask(0077);\n\n', 1)
     if text.count('umask(0077);') != 1 or text.count('$status = array(') != 1:
         raise ValueError('Unknown runtime or status initialization')
     text = text.replace('umask(0077);', 'umask(0077);\n$mkaReconcileStarted = microtime(true);\n$mka_reconcile_query_count = 0;', 1)
