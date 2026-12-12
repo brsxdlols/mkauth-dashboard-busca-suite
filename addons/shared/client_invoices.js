@@ -261,7 +261,7 @@ async function calculateInterest(invoice,button,row){
   if(Number(c.rounding_adjustment))lines.push(['Ajuste de arredondamento',money(c.rounding_adjustment)]);
   lines.forEach(function(line){cell.append(node('p',line[0]+': '+line[1]));});cell.append(node('p','Cálculo baseado nas configurações de multa e juros da conta bancária vinculada ao cliente e nos valores e lançamentos do seu financeiro, conforme as regras nativas do MK-AUTH. Esta consulta não altera a fatura.'));
   openChild('Cálculo de juros · Fatura '+(invoice.recibo||invoice.id));childBody.append(cell);button.disabled=false;button.textContent='Ver cálculo';
- }catch(error){if(error.name==='AbortError'||ticket!==generation)return;button.disabled=false;button.textContent='Tentar calcular novamente';var errorLine=node('p',error.message||'Não foi possível calcular.');errorLine.setAttribute('role','alert');button.parentNode.append(errorLine);}
+ }catch(error){if(error.name==='AbortError'||ticket!==generation)return;button.disabled=false;button.textContent='Tentar calcular novamente';var errorLine=node('p',error.message||'Não foi possível calcular.');errorLine.className='invoice-interest-error';errorLine.setAttribute('role','alert');var action=button.parentNode;var previousError=action.querySelector('.invoice-interest-error');if(previousError)previousError.remove();action.append(errorLine);}
 }
 async function openClientFinancialNote(){
  directNoteLaunch=true;lockPage();openChild('Nota financeira');childStatus.textContent='Consultando notas…';var signal=childController.signal;

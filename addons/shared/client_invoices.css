@@ -154,3 +154,5 @@
 .is-invoice-info .invoice-info-updated>small{display:block;margin-top:4px;font-size:12px;line-height:1.4;color:#64748b;overflow-wrap:anywhere}
 .is-invoice-info .invoice-info-updated.is-unavailable>strong{font-size:14px;color:#64748b}
 .is-invoice-info .invoice-info-no-interest{display:block;margin-top:5px;color:#64748b;font-size:13px;line-height:1.4}
+
+.client-invoices-modal .invoice-row-actions>.invoice-interest-error{grid-column:1/-1;margin:2px 0 0;padding:6px 8px;border-radius:5px;background:#fff1f2;color:#9f1239;font-size:12px;line-height:1.4;overflow-wrap:anywhere;align-self:start}

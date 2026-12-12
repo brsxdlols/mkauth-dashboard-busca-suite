@@ -36,5 +36,16 @@ async function reply(request,payload,status=200){request.resolve({ok:status===20
  {
   const f=fixture(),button=element('button'),p=f.c.calculateInterest({id:7,recibo:'7'},button,{});await reply(f.requests[0],{calculation});await p;assert(text(f.c.childBody).includes('158,41'));assert(text(f.c.childBody).includes('Juros/mora'));assert.equal(button.disabled,false);
  }
+ {
+  const f=fixture(),action=element('div'),button=element('button');button.parentNode=action;
+  action.querySelector=()=>action.children.find(e=>e.className==='invoice-interest-error');
+  action.append=function(e){e.remove=()=>this.children.splice(this.children.indexOf(e),1);this.children.push(e);};
+  for(let attempt=0;attempt<2;attempt++){
+   const p=f.c.calculateInterest({id:7},button,{});await reply(f.requests[attempt],{error:'Calculation unavailable'},503);await p;
+   assert.equal(action.children.length,1,'Retries duplicated the message');assert.equal(action.children[0].className,'invoice-interest-error');
+  }
+  const css=fs.readFileSync(path.join(__dirname,'../addons/shared/client_invoices.css'),'utf8');
+  assert.match(css,/\.invoice-interest-error\{grid-column:1\/-1;/,'Error must span the whole action grid');
+ }
  console.log('PASS updated invoice value uses the shared native calculation; no writes, stale/closed view isolation, errors, zero rates and manual-calculation parity');
 })().catch(error=>{console.error(error);process.exitCode=1;});
