@@ -129,7 +129,7 @@ function renderFinancialNotes(invoice,data){
 function renderInvoiceInfo(doc,frame,invoice){
  var tables=Array.from(doc.querySelectorAll('table.table')).filter(function(table){return table.querySelector('tr.is-selected');});
  if(!tables.some(function(table){return /dados do t[ií]tulo/i.test(table.querySelector('tr.is-selected').textContent);}))return false;
- var grid=node('div');grid.className='invoice-info-grid';
+ var grid=node('div');grid.className='invoice-info-grid';var updatedAmount=null,amountStateAdded=false;
  async function copyLine(button,digits){
   try{await navigator.clipboard.writeText(digits);button.textContent='Linha copiada';}
   catch(error){
@@ -147,7 +147,15 @@ function renderInvoiceInfo(doc,frame,invoice){
    var cells=Array.from(row.cells);if(!cells.length||row.querySelector('button,input,select,textarea'))return;
    if(cells.length===1){var content=cells[0].textContent.trim();if(content&&!/^informa[çc][õo]es/i.test(content))fields.append(node('p',content));return;}
    for(var i=0;i<cells.length;i+=2){if(!cells[i+1])break;var label=cells[i].textContent.trim(),value=cells[i+1].textContent.trim();if(!label&&!value)continue;var field=node('div');field.className='invoice-info-field';field.append(node('span',label),node('strong',value||'—'));
-    if(/^valor\s*:?$/i.test(label))field.classList.add('invoice-info-amount');
+    if(/^valor\s*:?$/i.test(label)){
+     field.classList.add('invoice-info-amount');
+     if(!amountStateAdded&&invoice){
+      amountStateAdded=true;
+      if(Number(invoice.overdue)){
+       updatedAmount=node('div');updatedAmount.className='invoice-info-updated';updatedAmount.setAttribute('aria-live','polite');updatedAmount.append(node('span','Valor atualizado com juros:'),node('strong','Consultando…'));field.append(updatedAmount);
+      }else{var noInterest=node('small','Sem juros');noInterest.className='invoice-info-no-interest';field.append(noInterest);}
+     }
+    }
     if(/^vencimento/i.test(label))field.classList.add('invoice-info-due');
     if(/^vencidos/i.test(label))field.classList.add('invoice-info-overdue-count');
     if(/^pagos/i.test(label))field.classList.add('invoice-info-paid-count');
@@ -164,6 +172,7 @@ function renderInvoiceInfo(doc,frame,invoice){
   var card=node('section');card.className='invoice-info-card invoice-info-pix';card.append(node('h3','PIX · Copia e cola'));var code=node('textarea');code.readOnly=true;code.rows=3;code.value=pix.value.trim();code.setAttribute('aria-label','Código PIX copia e cola');card.append(code);var copy=node('button','Copiar PIX');copy.type='button';copy.addEventListener('click',async function(){try{await navigator.clipboard.writeText(code.value);copy.textContent='PIX copiado';}catch(error){code.focus();code.select();copy.textContent='Selecione e copie o código';}});card.append(copy);grid.append(card);
  }
  child.classList.add('is-invoice-info');frame.className='invoice-native-info-source';childBody.append(grid);childStatus.textContent='Informações do MK-AUTH, organizadas para consulta.';
+ if(updatedAmount)loadInvoiceInfoInterest(invoice,updatedAmount,frame);
  if(invoice){[['Receber',invoice.receive_url,'receive'],['Alterar título',invoice.edit_url,'edit'],['Boleto / PDF',invoice.boleto_url,'boleto'],['Enviar boleto',invoice.send_url,'send']].forEach(function(action){if(action[1])tool(action[0],function(){openNative(action[0],action[1],action[2],invoice);});});}
  return true;
 }
@@ -224,12 +233,29 @@ async function openPix(invoice){
  var code=node('textarea');code.value=data.pix.code;code.readOnly=true;code.rows=4;code.setAttribute('aria-label','Código PIX copia e cola');childBody.append(code);tool('Copiar PIX',async function(){try{await navigator.clipboard.writeText(code.value);childStatus.textContent='PIX copiado.';}catch(error){code.focus();code.select();childStatus.textContent='Selecione e copie o código PIX.';}});
  }catch(error){if(error.name!=='AbortError')childStatus.textContent=error.message;}
 }
+async function fetchInvoiceInterest(requestedUuid,invoice,signal){
+ var response=await fetch('/admin/addons/busca_inteligente/client_invoices_api.php?'+new URLSearchParams({uuid:requestedUuid,invoice:invoice.id}),{credentials:'same-origin',cache:'no-store',signal:signal});
+ var data;try{data=await response.json();}catch(error){throw Error('Não foi possível consultar o valor atualizado.');}
+ if(!response.ok)throw Error(data.error||'Não foi possível calcular os encargos.');
+ var c=data.calculation;if(!c||!String(c.total==null?'':c.total).trim()||!Number.isFinite(Number(c.total))||Number(c.total)<0)throw Error('Valor atualizado indisponível.');
+ return c;
+}
+async function loadInvoiceInfoInterest(invoice,target,frame){
+ var requestedUuid=uuid,signal=childController.signal;
+ function current(){return !signal.aborted&&child.open&&childFrame===frame&&target.isConnected;}
+ try{
+  var c=await fetchInvoiceInterest(requestedUuid,invoice,signal);if(!current())return;
+  target.replaceChildren(node('span','Valor atualizado com juros:'),node('strong',money(c.total)),node('small','Multa e juros calculados até '+date(c.as_of)+'.'));
+ }catch(error){
+  if(error.name==='AbortError'||!current())return;
+  target.classList.add('is-unavailable');target.replaceChildren(node('span','Valor atualizado com juros:'),node('strong','Indisponível'),node('small',error.message||'Consulte o cálculo no recebimento nativo.'));
+ }
+}
 async function calculateInterest(invoice,button,row){
  var requestedUuid=uuid,ticket=generation;button.disabled=true;button.textContent='Calculando…';
  try{
-  var response=await fetch('/admin/addons/busca_inteligente/client_invoices_api.php?'+new URLSearchParams({uuid:requestedUuid,invoice:invoice.id}),{credentials:'same-origin',cache:'no-store',signal:controller.signal});
-  var data=await response.json();if(!response.ok)throw Error(data.error||'Não foi possível calcular os encargos.');if(ticket!==generation||!modal.open)return;
-  var c=data.calculation,detail=node('tr'),cell=node('div');cell.colSpan=5;cell.className='invoice-calculation';detail.className='invoice-extra-row';
+  var c=await fetchInvoiceInterest(requestedUuid,invoice,controller.signal);if(ticket!==generation||!modal.open)return;
+  var detail=node('tr'),cell=node('div');cell.colSpan=5;cell.className='invoice-calculation';detail.className='invoice-extra-row';
   cell.append(node('strong','Valor atualizado: '+money(c.total)),node('p',c.days_late+' dia(s) em atraso · Cálculo em '+date(c.as_of)));
   var lines=[['Base do título, com acréscimos/descontos',money(c.base)],['Multa única ('+c.fine_rate.toLocaleString('pt-BR')+'%)',money(c.fine)],['Juros/mora ('+c.daily_rate.toLocaleString('pt-BR')+'% ao dia × '+c.days_late+' dias)',money(c.interest)]];
   if(Number(c.rounding_adjustment))lines.push(['Ajuste de arredondamento',money(c.rounding_adjustment)]);

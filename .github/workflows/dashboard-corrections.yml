@@ -56,6 +56,7 @@ jobs:
           python scripts/test-session-reason-guard.py
       - name: Dashboard behavior
         run: |
+          node scripts/test-invoice-info-interest.cjs
           node scripts/test-dashboard-pg-form.cjs
           node scripts/test-map-monitor.js
           php scripts/test-dashboard-pg-flags.php addons/dashboard/pg_flags.php
