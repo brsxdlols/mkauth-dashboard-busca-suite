@@ -25,6 +25,18 @@ set -eu
 exec /usr/sbin/logrotate /etc/logrotate.d/mk-auth
 '''
 
+def configured_policy(root):
+    path = root/'etc/mkauth-suite-storage.json'
+    if not path.exists(): return POLICY
+    if path.is_symlink() or path.stat().st_mode & 0o022:
+        raise PolicyPreserved('Configuracao de logs insegura; politica anterior preservada')
+    config = json.loads(path.read_text())
+    size, rotations = int(config.get('php_log_limit_mib', 20)), int(config.get('php_log_rotations', 7))
+    if not 1 <= size <= 1024 or not 1 <= rotations <= 90:
+        raise PolicyPreserved('Limites de logs invalidos; politica anterior preservada')
+    return POLICY.replace(b'maxsize 20M', ('maxsize %dM'%size).encode()).replace(b'rotate 7', ('rotate %d'%rotations).encode())
+
+
 def recognized(content):
     # No scripts, includes or other log paths can be changed by this migration.
     content=re.sub(r'(?m)#.*$', '', content).strip()
@@ -53,6 +65,7 @@ def validate_global(root, backup, phase, validator=None):
 
 def install(root, backup, validator=None):
     backup.mkdir(parents=True,exist_ok=False,mode=0o700)
+    policy=configured_policy(root)
     directory=root/'etc/logrotate.d'
     destination=directory/'mk-auth'
     candidates=[]
@@ -88,7 +101,7 @@ def install(root, backup, validator=None):
         # Copies live outside logrotate.d, where they cannot define duplicate rules.
         for path in candidates:
             if path!=destination:path.unlink()
-        for path,data,mode in [(destination,POLICY,0o644),(helper,CHECK,0o755),(cron,b'7,17,27,37,47,57 * * * * root /usr/local/sbin/mkauth-php-logrotate\n',0o644)]:
+        for path,data,mode in [(destination,policy,0o644),(helper,CHECK,0o755),(cron,b'7,17,27,37,47,57 * * * * root /usr/local/sbin/mkauth-php-logrotate\n',0o644)]:
             path.parent.mkdir(parents=True,exist_ok=True)
             stage=path.with_name(path.name+'.suite-stage')
             fd=os.open(str(stage),os.O_WRONLY|os.O_CREAT|os.O_EXCL,mode)
@@ -101,7 +114,7 @@ def install(root, backup, validator=None):
             if saved:shutil.copy2(str(saved),str(path))
             elif path.exists():path.unlink()
         raise
-    print('PHP logs: maxsize 20M, 7 rotacoes comprimidas, verificacao a cada 10 minutos; backup '+str(backup))
+    print('PHP logs: politica configurada, verificacao a cada 10 minutos; backup '+str(backup))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

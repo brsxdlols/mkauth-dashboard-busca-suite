@@ -1,5 +1,9 @@
 # Storage maintenance 1.0.0 — validation in progress
 
+## Changelog
+
+* 1.0.0: verified gzip migration, configurable bounded technical retention, successful-snapshot manifests and deduplicated backup copies, disk preflights, read-only technical inventory, applied-only journals with pending recovery, no native-backup/temporary/Docker cleanup, bounded diagnostic rotation.
+
 This change is not yet approved for central production distribution.
 
 ## Evidence and limits
@@ -28,6 +32,8 @@ Only verified, unchanged successful Codex snapshots are eligible for retention. 
 
 Native backup archives/indexes, native temporary files and Docker are excluded from automatic cleanup. Other projects' Branding, Hotsite, MK-AUTH Cloud, Evolution and Telegram retention must be managed in their respective projects. No generic deletion under `/root/backups` or `/etc/mksys` is implemented.
 
+PHP log settings `php_log_limit_mib` (default 20) and `php_log_rotations` (default seven) are applied from the preserved storage configuration during installation.
+
 PHP application logs retain the existing recognized group, maxsize 20M, seven compressed rotations and copytruncate; checks run every ten minutes and custom/unrelated policies are preserved. The reconcile diagnostic log receives size rotation instead of unconditional installation-time truncation. Copytruncate preserves writer descriptors but has a small copy/truncate race; do not treat diagnostic logs as the authoritative accounting history.
 
 ## Commands (after installation)
@@ -51,7 +57,7 @@ Do not roll back to an old cleanup worker with native-backup deletion or automat
 
 ## Tests and remaining gates
 
-Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 14 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 14 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
+Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 16 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 14 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
 
 Also executed successfully: real TokuDB and InnoDB fixtures using isolated suite-prefixed tables, removed in finally blocks, validating CAS races, committed journal records and repeated no-ops. The first CI revision passed the RADIUS matrix on PHP 7.1/7.3/8.0; final updated CI remains required.
 

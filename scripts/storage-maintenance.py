@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Versioned, bounded maintenance of suite-owned technical files only (Python 3.7+)."""
 import argparse
+import base64
 import contextlib
 import datetime
 import fcntl
@@ -20,7 +21,7 @@ VERSION = '1.0.0'
 MIB = 1024 * 1024
 DEFAULTS = dict(rollback_days=7, codex_snapshots=3, install_log_days=30,
                 max_seconds=300, max_bytes_per_run=4*1024*MIB,
-                minimum_free_bytes=256*MIB, history_entries=30)
+                minimum_free_bytes=256*MIB, history_entries=30, php_log_limit_mib=20, php_log_rotations=7)
 ROLLBACK = re.compile(r'^(reopen|offline)-rollback-([0-9]{8})[.]jsonl([.]gz)?$')
 SNAPSHOT = re.compile(r'^[0-9]{8}_[0-9]{6}$')
 MARKER = 'suite-installation.json'
@@ -74,6 +75,8 @@ def settings(root):
         raise RuntimeError('Invalid processing budget')
     if result['minimum_free_bytes'] < 32*MIB or not 1 <= result['history_entries'] <= 100:
         raise RuntimeError('Invalid storage safety limits')
+    if not 1 <= result['php_log_limit_mib'] <= 1024 or not 1 <= result['php_log_rotations'] <= 90:
+        raise RuntimeError('Invalid PHP log rotation limits')
     if result['install_log_days'] < 7: raise RuntimeError('Install logs: minimum 7 days')
     return result
 
@@ -123,6 +126,10 @@ def rollback_records(path):
                 isinstance(item.get('row_php_base64'), str) or
                 isinstance(item.get('row'), dict) and 'radacctid' in item['row']
             ): raise RuntimeError('Unknown technical rollback schema at line '+str(number))
+            if 'row_php_base64' in item:
+                raw = base64.b64decode(item['row_php_base64'], validate=True)
+                if not raw.startswith(b'a:') or b's:9:"radacctid";' not in raw:
+                    raise RuntimeError('Unknown serialized accounting rollback; preserved')
             yield item
 
 
@@ -145,7 +152,21 @@ def unchanged(path, info):
 def compress_rollback(path, run_lock, report, config):
     info = path.lstat(); destination = path.with_name(path.name+'.gz')
     if destination.exists() or destination.is_symlink():
-        report['deferred'] += 1; return
+        if destination.is_symlink() or not destination.is_file():
+            report['deferred'] += 1; return
+        # Resume an interrupted successful compression without overwriting either file.
+        with exclusive(path) as original, exclusive(destination) as archive:
+            if original is None or archive is None:
+                report['deferred'] += 1; return
+            with gzip.open(str(destination), 'rb') as restored: equivalent = digest(original) == digest(restored)
+            if not equivalent: raise RuntimeError('Existing gzip differs from original; both preserved')
+            count = sum(1 for _ in rollback_records(destination))
+            with exclusive(run_lock) as producer:
+                if producer is None or (info.st_dev, info.st_ino) in opened_inodes() or not unchanged(path, info):
+                    report['deferred'] += 1; return
+                path.unlink(); report['resumed_compressions'] = report.get('resumed_compressions', 0)+1
+                report['validated_records'] += count
+        return
     if (info.st_dev, info.st_ino) in opened_inodes() or info.st_nlink != 1:
         report['deferred'] += 1; return
     if shutil.disk_usage(str(path.parent)).free < info.st_size + config['minimum_free_bytes']:
@@ -178,6 +199,9 @@ def compress_rollback(path, run_lock, report, config):
                 os.utime(str(temporary), ns=(info.st_atime_ns, info.st_mtime_ns))
                 # link() refuses a concurrent destination instead of overwriting it.
                 os.link(str(temporary), str(destination)); temporary.unlink()
+                directory_fd = os.open(str(path.parent), os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+                try: os.fsync(directory_fd)
+                finally: os.close(directory_fd)
                 path.unlink()
                 report['compressed'] += 1; report['validated_records'] += count
                 report['compressed_input_bytes'] += info.st_size
@@ -396,6 +420,32 @@ def disk_report(root):
     return dict(total=data.total, used=data.used, free=data.free, percent=percent, level=level)
 
 
+def audit_technical_storage(root):
+    state = safe(root, 'var/lib/mkauth_radius_ppp_reconcile')
+    result = dict(rollback_files=0, rollback_bytes=0, pending_records=0, pending_bytes=0,
+                  large_logs=[], external_backup_catalog=[])
+    if state.is_dir():
+        for path in state.iterdir():
+            if ROLLBACK.fullmatch(path.name) and not path.is_symlink() and path.is_file():
+                result['rollback_files'] += 1; result['rollback_bytes'] += path.stat().st_size
+        pending = state/'journal-pending'
+        if pending.is_dir() and not pending.is_symlink():
+            for path in pending.glob('*.json'):
+                if re.fullmatch(r'[a-f0-9]{64}[.]json', path.name) and path.is_file() and not path.is_symlink():
+                    result['pending_records'] += 1; result['pending_bytes'] += path.stat().st_size
+    for relative in ('opt/mk-auth/log/php-central.log','opt/mk-auth/log/php-publico.log',
+                     'opt/mk-auth/log/php-admin.log','var/log/syslog','var/log/kern.log','var/log/messages'):
+        path = safe(root, relative)
+        if path.is_file() and path.stat().st_size > 20*MIB:
+            result['large_logs'].append(dict(path=relative, bytes=path.stat().st_size))
+    # Inventory only: these components are owned by other projects.
+    for relative in ('opt/mk-auth/backups/vpscloud-branding','opt/mk-auth/backups/vpscloud-hotsite','root/backups'):
+        path = safe(root, relative)
+        if path.is_dir():
+            result['external_backup_catalog'].append(dict(path=relative, entries=sum(1 for _ in path.iterdir()), action='preserved'))
+    return result
+
+
 def run(root=Path('/'), apply=False, prune=True, current=None):
     root = Path(root); config = settings(root)
     if root == Path('/') and apply and os.geteuid() != 0: raise RuntimeError('Run effective maintenance as root')
@@ -406,6 +456,7 @@ def run(root=Path('/'), apply=False, prune=True, current=None):
                   native_backups='Preserved; no native backup index or archive is modified')
     with exclusive(safe(root, 'run/mkauth-suite-storage.lock'), create=True) as lock:
         if lock is None: report['busy'] = True; return report
+        report['technical_before'] = audit_technical_storage(root)
         deadline = time.time()+config['max_seconds']
         for action in (lambda: maintain_rollbacks(root, config, apply, prune, report, deadline),
                        lambda: migrate_legacy_markers(root, apply and prune, report, deadline),
@@ -413,6 +464,7 @@ def run(root=Path('/'), apply=False, prune=True, current=None):
                        lambda: install_logs(root, config, apply and prune, report)):
             try: action()
             except Exception as error: report['errors'].append(str(error))
+        report['technical_after'] = audit_technical_storage(root)
         after = disk_report(root); report['disk_after'] = after
         report['free_bytes_delta'] = after['free']-before['free']
         report['duration_seconds'] = round(time.monotonic()-start, 3)

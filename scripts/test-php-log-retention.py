@@ -38,3 +38,12 @@ for failing_phase in ('preflight','validation'):
         assert not (root/'usr/local/sbin/mkauth-php-logrotate').exists()
         assert (root/'backup'/(failing_phase+'.log')).exists()
 print('PASS pre-existing conflicts preserve files; failed post-validation restores all targets')
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);directory=root/'etc/logrotate.d';directory.mkdir(parents=True)
+    (directory/'mk-auth').write_bytes(old)
+    (root/'etc/mkauth-suite-storage.json').write_text('{"php_log_limit_mib":30,"php_log_rotations":14}')
+    module.install(root,root/'backup')
+    assert b'maxsize 30M' in (directory/'mk-auth').read_bytes()
+    assert b'rotate 14' in (directory/'mk-auth').read_bytes()
+print('PASS configured PHP log size and compressed retention')

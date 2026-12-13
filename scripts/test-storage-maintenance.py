@@ -37,6 +37,14 @@ class Storage(unittest.TestCase):
         self.assertEqual(list(m.rollback_records(gz))[0]['row']['radacctid'],1)
     def test_current_day_preserved(self):
         p=self.log(0);self.maintain();self.assertTrue(p.exists())
+    def test_interrupted_compression_resumes(self):
+        p=self.log();data=p.read_bytes();gz=Path(str(p)+'.gz');gz.write_bytes(gzip.compress(data))
+        r=self.maintain();self.assertFalse(p.exists());self.assertEqual(r['resumed_compressions'],1)
+        self.assertEqual(gzip.decompress(gz.read_bytes()),data)
+    def test_invalid_serialized_row_preserved(self):
+        p=self.log(content=json.dumps({'row_php_base64':'not_base64'})+'\n')
+        with self.assertRaises(Exception):self.maintain()
+        self.assertTrue(p.exists())
     def test_minimum_seven_days(self):
         (self.root/'etc').mkdir();(self.root/'etc/mkauth-suite-storage.json').write_text('{"rollback_days":6}')
         with self.assertRaises(RuntimeError):m.settings(self.root)
