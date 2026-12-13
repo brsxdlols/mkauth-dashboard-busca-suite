@@ -32,14 +32,14 @@ try{
    if($value!==''){$where.=" AND c.`$dimension`=?";$params[]=$value;}
   }
   if($search!==''){$where.=" AND (LOCATE(?,c.nome)>0 OR LOCATE(?,c.login)>0)";$params[]=$search;$params[]=$search;}
-  $columns="c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.`$dimension` segment";
+  $columns="c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.cidade,c.endereco,c.numero,c.`$dimension` segment";
   foreach(array('instalacao'=>'data_ins','cancelamento'=>'data_desativacao') as $type=>$date){
    $rows=rc_query($conn,"SELECT $columns,c.`$date` event_date FROM sis_cliente c WHERE $where AND c.`$date`>=? AND c.`$date`<?",array_merge($params,array($period['from'],$period['until'])));
    foreach($rows as $row)$events[]=rc_event($row,$type,$row['event_date']);
   }
   // Native logs use dd/mm/YYYY text. Count reactivated clients once per period,
   // as the previous report did, but retain the latest recorded date for display.
-  $rows=rc_query($conn,"SELECT $columns,MAX(STR_TO_DATE(l.data,'%d/%m/%Y %H:%i:%s')) event_date FROM sis_logs l INNER JOIN sis_cliente c ON c.login=l.login WHERE $where AND l.registro LIKE '%ativou o cliente%' AND l.registro NOT LIKE '%desativou%' AND l.data LIKE ? GROUP BY c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.`$dimension`",array_merge($params,array($period['loglike'])));
+  $rows=rc_query($conn,"SELECT $columns,MAX(STR_TO_DATE(l.data,'%d/%m/%Y %H:%i:%s')) event_date FROM sis_logs l INNER JOIN sis_cliente c ON c.login=l.login WHERE $where AND l.registro LIKE '%ativou o cliente%' AND l.registro NOT LIKE '%desativou%' AND l.data LIKE ? GROUP BY c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.cidade,c.endereco,c.numero,c.`$dimension`",array_merge($params,array($period['loglike'])));
   foreach($rows as $row)$events[]=rc_event($row,'reativacao',$row['event_date']);
   $rows=rc_query($conn,"SELECT $columns,l.data event_date,l.registro detail FROM sis_logs l INNER JOIN sis_adicional a ON TRIM(SUBSTRING_INDEX(SUBSTRING(l.registro,22),' -',1))=a.username INNER JOIN sis_cliente c ON c.login=a.login WHERE $where AND l.registro LIKE 'inseriu o adicional:%' AND l.data LIKE ?",array_merge($params,array($period['loglike'])));
   foreach($rows as $row){$row['event_date']=str_replace('/','-',$row['event_date']);$events[]=rc_event($row,'adicional',date('Y-m-d H:i:s',strtotime($row['event_date'])), $row['detail']);}

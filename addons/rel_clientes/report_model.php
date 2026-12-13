@@ -25,7 +25,7 @@ function rc_sort_events($a,$b){return strcmp($b['date'],$a['date']);}
 function rc_money($v){return 'R$ '.number_format((float)$v,2,',','.');}
 function rc_date($v){$stamp=strtotime($v);return $stamp?date('d/m/Y H:i',$stamp):'—';}
 function rc_event($row,$kind,$date,$detail=''){
- return array('name'=>$row['nome'],'login'=>$row['login'],'active'=>($row['cli_ativado']??'s')==='s','uuid'=>$row['uuid_cliente'],'kind'=>$kind,'date'=>$date,'segment'=>isset($row['segment'])&&trim((string)$row['segment'])!==''?$row['segment']:'Não informado','detail'=>$detail);
+ return array('name'=>$row['nome'],'login'=>$row['login'],'active'=>($row['cli_ativado']??'s')==='s','uuid'=>$row['uuid_cliente'],'kind'=>$kind,'date'=>$date,'segment'=>isset($row['segment'])&&trim((string)$row['segment'])!==''?$row['segment']:'Não informado','detail'=>$detail,'city'=>trim((string)($row['cidade']??'')),'address'=>trim((string)($row['endereco']??'').(!empty($row['numero'])?', '.$row['numero']:'')));
 }
 
 // Render locally: charts do not depend on a CDN or JavaScript initialization.
@@ -62,4 +62,21 @@ function rc_plan_clients_url($plan,$state){
 function rc_client_url($login,$active){
  $params=$active?array('busca'=>$login):array('busca'=>'desativado','disabled_q'=>$login);
  return '/admin/addons/busca_inteligente/index.php?'.http_build_query($params,'','&',PHP_QUERY_RFC3986);
+}
+
+// Partition before pagination so cancellations remain visible beside activations.
+function rc_event_sections($events,$kind,$query){
+ $specs=$kind==='todos'?array(
+  'ativacoes'=>array('title'=>'Ativações','tone'=>'green','kinds'=>array('instalacao','adicional')),
+  'cancelamentos'=>array('title'=>'Cancelamentos','tone'=>'red','kinds'=>array('cancelamento')),
+  'reativacoes'=>array('title'=>'Reativações','tone'=>'purple','kinds'=>array('reativacao'))
+ ):array($kind=>array('title'=>array('instalacao'=>'Instalações','cancelamento'=>'Cancelamentos','reativacao'=>'Reativações','adicional'=>'Novos adicionais')[$kind],'tone'=>array('instalacao'=>'green','cancelamento'=>'red','reativacao'=>'purple','adicional'=>'cyan')[$kind],'kinds'=>array($kind)));
+ $sections=array();
+ foreach($specs as$key=>$spec){
+  $rows=array_values(array_filter($events,function($event)use($spec){return in_array($event['kind'],$spec['kinds'],true);}));
+  $total=count($rows);$pages=max(1,(int)ceil($total/50));$param=$kind==='todos'?'pagina_'.$key:'pagina';
+  $page=min($pages,max(1,isset($query[$param])&&is_scalar($query[$param])?(int)$query[$param]:1));
+  $sections[$key]=$spec+array('total'=>$total,'pages'=>$pages,'page'=>$page,'param'=>$param,'rows'=>array_slice($rows,($page-1)*50,50));
+ }
+ return $sections;
 }
