@@ -10,7 +10,8 @@ import sys
 
 FILES = ('usr/local/lib/mkauth-suite/cleanup.py', 'usr/local/sbin/mkauth-limpeza-diaria.sh',
          'etc/cron.d/mkauth-limpeza', 'etc/logrotate.d/mkauth-suite-cleanup',
-         'etc/mkauth-suite-cleanup.json')
+         'etc/mkauth-suite-cleanup.json', 'usr/local/lib/mkauth-suite/storage_maintenance.py',
+         'usr/local/sbin/mkauth-suite-storage-maintenance', 'etc/mkauth-suite-storage.json')
 
 
 def target(root, name):
@@ -82,6 +83,13 @@ def install(root, backup):
     config = target(root, FILES[4])
     try:
         put(target(root, FILES[0]), worker, 0o700)
+        storage = Path(__file__).with_name('storage-maintenance.py').read_bytes()
+        compile(storage, 'storage-maintenance.py', 'exec')
+        put(target(root, FILES[5]), storage, 0o700)
+        put(target(root, FILES[6]), b'#!/bin/sh\nset -eu\nexec /usr/bin/python3 /usr/local/lib/mkauth-suite/storage_maintenance.py "$@"\n', 0o700)
+        if not target(root, FILES[7]).exists():
+            put(target(root, FILES[7]), b'{"rollback_days":7,"codex_snapshots":3,"install_log_days":30,"max_seconds":300,"max_bytes_per_run":4294967296,"minimum_free_bytes":268435456,"history_entries":30}\n', 0o600)
+
         wrapper = b'''#!/bin/sh
 set -eu
 umask 027
@@ -101,7 +109,7 @@ exec /usr/bin/python3 /usr/local/lib/mkauth-suite/cleanup.py --apply >> /var/log
 '''
         put(target(root, FILES[3]), rotate, 0o644)
         if not config.exists():
-            put(config, b'{"keep_backups":15,"temporary_days":7,"docker":true,"radius_rollback_hours":72}\n', 0o600)
+            put(config, b'{"keep_backups":15,"temporary_days":7,"docker":false,"radius_rollback_hours":168}\n', 0o600)
         if root == Path('/'):
             if Path('/usr/sbin/logrotate').is_file():
                 subprocess.run(['/usr/sbin/logrotate', '-d', str(target(root, FILES[3]))],
@@ -119,7 +127,7 @@ exec /usr/bin/python3 /usr/local/lib/mkauth-suite/cleanup.py --apply >> /var/log
     except Exception:
         restore(root, backup)
         raise
-    print('[limpeza] Rotina instalada: diariamente as 07:30; validacao inicial sem exclusoes; varredura de temporarios adiada para a rotina diaria. Backup: '+str(backup))
+    print('[limpeza] Rotina instalada: diariamente as 07:30; validacao inicial sem exclusoes; temporarios nativos preservados. Backup: '+str(backup))
 
 
 if __name__ == '__main__':

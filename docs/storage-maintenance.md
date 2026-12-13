@@ -1,0 +1,58 @@
+# Storage maintenance 1.0.0 — validation in progress
+
+This change is not yet approved for central production distribution.
+
+## Evidence and limits
+
+The Unix Net pilot on 2026-12-13 found 62 inactive technical rollback files eligible for compression. The compression-only pilot validated 1,609,417 JSONL records and exact decompressed bytes. Inputs: 2,254,131,677 bytes; gzip outputs: 175,749,783 bytes. Filesystem use changed from 75.15% to 65.90% during the 126.958-second run; background writes mean this filesystem difference is not identical to the compression saving. No retention expiry, accounting UPDATE or backup deletion was executed in this pilot.
+
+The previous installer only simulated cleanup; the daily job last ran before the new cleanup worker was installed. Thus installing the worker did not migrate accumulated files immediately. Old defaults also retained 72 hours without compression, while the requested minimum is now seven days.
+
+Journal records were written before conditional UPDATEs, including possible zero-row updates. The new write-ahead journal retains a private pending record before SQL; an affected-row count of one commits a history record, zero removes only the unused pending record, and uncertain SQL/append failure preserves recovery material. This corrects no-op journal growth; it does not establish the cause of every repeated reopen.
+
+On Unix Net, 4,877 reopen records after 15:03 affected 332 distinct rows (maximum 20 repeats); 4,611 previous causes were Lost-Service. A later correlation found 4,931 reopen records versus nine suite offline records, with only six distinct rows intersecting. Most previous closes therefore cannot be attributed to this guard from these journals alone. Closure times align to five-minute boundaries. The responsible external/native closer and accounting-interim behavior remain under investigation. No native schedule or accounting timestamps were changed to mask this issue.
+
+## Installed components and policies
+
+* `/usr/local/lib/mkauth-suite/storage_maintenance.py`
+* `/usr/local/sbin/mkauth-suite-storage-maintenance`
+* `/etc/mkauth-suite-storage.json` (preserved on reinstall)
+* Existing daily cleanup cron at 07:30; no additional maintenance timer.
+* Private bounded reports: `/var/lib/mkauth-suite-storage/last-report.json` and `history.json` (30 summaries).
+
+Defaults: rollback_days=7 (minimum seven), codex_snapshots=3 (minimum three valid successful snapshots), install_log_days=30, max_seconds=300, max_bytes_per_run=4294967296, minimum_free_bytes=268435456. Larger legacy rollback retention is respected.
+
+Current-day files remain plain. Older technical journals are gzip-compressed with CRC, full byte hash and JSONL-schema verification before the plain original is removed. Active files/producer locks, symlinks and unknown files are preserved. Pending write-ahead records are never expired automatically. The production pilot used `--compress-only`, which never prunes snapshots, logs or expired journals.
+
+Only verified, unchanged successful Codex snapshots are eligible for retention. Unknown, failed, database-containing, modified or protected snapshots are retained. Protection markers: `.keep`, `.protected`, `KEEP`, `PROTECTED`, `storage-protect.json`. Legacy classification requires a matching positively completed installer log. Success finalization occurs only at the end of installation. Changed files are fully copied; identical files can share hardlinks with earlier backup files, never with live files.
+
+Native backup archives/indexes, native temporary files and Docker are excluded from automatic cleanup. Other projects' Branding, Hotsite, MK-AUTH Cloud, Evolution and Telegram retention must be managed in their respective projects. No generic deletion under `/root/backups` or `/etc/mksys` is implemented.
+
+PHP application logs retain the existing recognized group, maxsize 20M, seven compressed rotations and copytruncate; checks run every ten minutes and custom/unrelated policies are preserved. The reconcile diagnostic log receives size rotation instead of unconditional installation-time truncation. Copytruncate preserves writer descriptors but has a small copy/truncate race; do not treat diagnostic logs as the authoritative accounting history.
+
+## Commands (after installation)
+
+```sh
+mkauth-suite-storage-maintenance                       # dry-run
+mkauth-suite-storage-maintenance --apply --compress-only # preserve every age cohort
+mkauth-suite-storage-maintenance --apply                # configured technical retention
+mkauth-suite-storage-maintenance --read-rollback /var/lib/mkauth_radius_ppp_reconcile/reopen-rollback-YYYYMMDD.jsonl.gz
+```
+
+The reader accepts plain JSONL, gzip JSONL and individual pending recovery records. Output includes sensitive accounting data: run locally as an authorized administrator and do not paste raw rows publicly. The reader does not write to the database. Restoring an accounting row requires an operator-reviewed conditional recovery against current state; never replay blindly over newer native accounting.
+
+## Installation, failures and rollback
+
+The bootstrap checks disk reserve before download and uncompressed archive size before extraction. The local installer checks a conservative backup estimate before copying. Existing install flock is preserved. Failed installations never execute success finalization/retention.
+
+The cleanup installer records all overwritten component files, modes and owners in its backup manifest and supports `--restore`; restore that manifest to revert the module/config/wrapper/cron. Reconciler upgrade backs up both worker and guard and validates PHP syntax before atomic replacement. Restore both together while holding the existing producer lock, preserving local credentials and cron. Compressed archives remain independently readable with `gzip -dc`; keep compressed copies until restored files are byte-verified. No compressed production archive was discarded in the pilot.
+
+Do not roll back to an old cleanup worker with native-backup deletion or automatic Docker pruning enabled. If disabling the new module, disable its existing daily wrapper pending review rather than restoring those unsafe automatic actions.
+
+## Tests and remaining gates
+
+Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 14 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 14 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
+
+Remaining: full supported PHP matrix, TokuDB/InnoDB conditional-update fixtures, complete installer regressions/CI, custom policy and low-space integration, responsible closer identification, production journal rollout and natural-cron observation, selected-provider approval before main. In-memory row fixtures are not end-to-end load benchmarks. EXT4 and all provider environments have not been tested. No invented throughput or global stability result is claimed.
+
+An approximately 95.9 MB deleted auth.log remains open by rsyslog. Preserve/recover that security evidence before reopening descriptors; this module does not signal or restart rsyslog automatically.

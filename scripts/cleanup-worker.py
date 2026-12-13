@@ -284,30 +284,19 @@ def radius_rollback_retention(root, hours, apply, report):
 
 
 def docker_cleanup(apply, enabled, report):
-    if not enabled:
-        report['docker'] = 'Desativado na configuracao'
-        return
-    if not apply:
-        report['docker'] = 'Simulacao: containers parados, imagens dangling e cache sem uso ha 168h; volumes preservados'
-        return
-    import shutil
-    if not shutil.which('docker'):
-        report['docker'] = 'Docker ausente'
-        return
-    try:
-        probe = subprocess.run(['docker', 'info'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        report['docker'] = 'Daemon indisponivel; limpeza Docker adiada'
-        return
-    if probe.returncode:
-        report['docker'] = 'Daemon indisponivel; limpeza Docker adiada'
-        return
-    # No volume prune, service restart, daemon.json edit or running-container removal.
-    for args in (['container', 'prune'], ['image', 'prune'], ['builder', 'prune']):
-        result = subprocess.run(['docker']+args+['-f', '--filter', 'until=168h'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=120)
-        report['docker_'+args[0]] = {'status': result.returncode, 'output': result.stdout[-4000:]}
-        if result.returncode:
-            raise RuntimeError('Docker '+args[0]+' nao concluido; confira o log')
+    # Storage maintenance must never prune Docker, including stopped containers.
+    report['docker'] = 'Preservado; limpeza automatica Docker desativada pela politica da suite'
+
+
+def suite_storage(root, apply, report):
+    import importlib.util
+    path = Path(__file__).with_name('storage_maintenance.py')
+    if not path.is_file(): path = Path(__file__).with_name('storage-maintenance.py')
+    spec = importlib.util.spec_from_file_location('mka_suite_storage', str(path))
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    result = module.run(root, apply)
+    report['storage'] = result
+    if result['errors']: raise RuntimeError('Storage: '+'; '.join(result['errors']))
 
 
 def rotate_log(root, apply, report):
@@ -336,7 +325,7 @@ def main():
         except BlockingIOError:
             print('Limpeza ja em execucao; ignorada')
             return
-        config = {'keep_backups': 15, 'temporary_days': 7, 'docker': True, 'radius_rollback_hours': 72}
+        config = {'keep_backups': 15, 'temporary_days': 7, 'docker': False, 'radius_rollback_hours': 168}
         path = safe(root, 'etc/mkauth-suite-cleanup.json')
         if path.exists():
             config.update(json.loads(path.read_text()))
@@ -347,10 +336,10 @@ def main():
         if rollback_hours < 1:
             raise RuntimeError('Retencao de rollback deve ser positiva')
         report = {'time': datetime.datetime.now().isoformat(), 'apply': args.apply, 'errors': []}
-        for action in (lambda: radius_rollback_retention(root, rollback_hours, args.apply, report),
+        for action in (lambda: suite_storage(root, args.apply, report),
                        lambda: rotate_log(root, args.apply, report),
-                       lambda: report.update(temporary_scan='Adiada para a rotina diaria; validacao inicial sem varredura completa') if args.installation_check else temporary_files(root, days, args.apply, report),
-                       lambda: backup_retention(root, keep, days, args.apply, report),
+                       lambda: report.update(temporary_scan='Preservada: propriedade exclusiva da suite nao comprovada'),
+                       lambda: report.update(native_backups='Preservados; indice e arquivos nativos nao sao alterados'),
                        lambda: docker_cleanup(args.apply and root == Path('/'), bool(config['docker']), report)):
             try:
                 action()

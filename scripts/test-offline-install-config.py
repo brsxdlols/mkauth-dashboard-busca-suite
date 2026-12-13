@@ -6,7 +6,7 @@ source=Path(__file__).resolve().parent.parent
 shell=(source/'install.sh').read_text()
 start=shell.index('for addon in ',shell.index('echo "[3/8] Instalando arquivos"'))
 end=shell.index('python3 "${SCRIPT_DIR}/scripts/install-report-menus.py"',start)
-block=shell[start:end]
+block='mka_backup_copy() { cp -a "$1" "$2"; }\n'+shell[start:end]
 with tempfile.TemporaryDirectory(prefix='mka-offline-install-')as tmp:
  root=Path(tmp);package=root/'package';target=root/'admin/addons';backup=root/'backup'
  (backup/'addons').mkdir(parents=True)

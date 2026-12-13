@@ -45,6 +45,8 @@ fetch() {
 
 CACHE_BUSTER="$(date +%s)"
 ARCHIVE_URL="https://codeload.github.com/${REPO_OWNER}/${REPO_NAME}/tar.gz/refs/heads/${REPO_REF}?cache=${CACHE_BUSTER}"
+available_kib=$(df -Pk "$TMP_DIR" | awk 'END {print $4}')
+[ "$available_kib" -ge 262144 ] || { echo 'Espaco insuficiente para baixar a suite com margem de seguranca.' >&2; exit 1; }
 echo "[1/4] Baixando pacote ${REPO_OWNER}/${REPO_NAME}@${REPO_REF}"
 if [ -t 1 ]; then
   # codeload may omit Content-Length. Report received bytes and elapsed time;
@@ -72,6 +74,13 @@ else
   fetch "${ARCHIVE_URL}" "${ARCHIVE_PATH}"
 fi
 
+python3 - "$ARCHIVE_PATH" "$TMP_DIR" <<'SPACE_PY'
+import shutil, sys, tarfile
+with tarfile.open(sys.argv[1], 'r:gz') as archive:
+    required = sum(member.size for member in archive) + 256*1024*1024
+if shutil.disk_usage(sys.argv[2]).free < required:
+    raise SystemExit('Espaco insuficiente para extrair o pacote; instalacao nao iniciada.')
+SPACE_PY
 echo "[2/4] Extraindo pacote"
 tar -xzf "${ARCHIVE_PATH}" -C "${TMP_DIR}"
 PACKAGE_DIR="$(find "${TMP_DIR}" -mindepth 1 -maxdepth 1 -type d -name "${REPO_NAME}-*" | head -n 1)"

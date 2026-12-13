@@ -34,6 +34,8 @@ jobs:
         run: |
           python scripts/test-radius-retention.py
           python scripts/test-cleanup-rollback.py
+          python scripts/test-storage-maintenance.py
+          python scripts/test-cleanup.py
           python scripts/test-php-log-retention.py
           python scripts/test-logrotate-overlap.py
           python scripts/test-chrony-sources.py

@@ -3,6 +3,7 @@
 import pathlib, re, shutil, subprocess, sys, os, tempfile
 from reconcile_session_identity import patch_session_identity
 from reconcile_performance import patch_reconcile_performance
+from reconcile_journal import patch_reconcile_journal
 scripts=pathlib.Path(sys.argv[1]); backup=pathlib.Path(sys.argv[2])
 target=scripts/'mkauth_radius_ppp_reconcile.php'
 if not target.is_file():
@@ -21,6 +22,7 @@ if 'flock(' not in text:
 try:
     text=patch_session_identity(text)
     text=patch_reconcile_performance(text,source)
+    text=patch_reconcile_journal(text)
 except ValueError as error:
     print('[reconcile] Formato desconhecido preservado: '+str(error));sys.exit(1)
 helper=scripts/'mkauth_radius_offline_guard.php'

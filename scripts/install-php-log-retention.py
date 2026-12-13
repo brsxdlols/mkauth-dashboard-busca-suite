@@ -88,7 +88,7 @@ def install(root, backup, validator=None):
         # Copies live outside logrotate.d, where they cannot define duplicate rules.
         for path in candidates:
             if path!=destination:path.unlink()
-        for path,data,mode in [(destination,POLICY,0o644),(helper,CHECK,0o755),(cron,b'17 * * * * root /usr/local/sbin/mkauth-php-logrotate\n',0o644)]:
+        for path,data,mode in [(destination,POLICY,0o644),(helper,CHECK,0o755),(cron,b'7,17,27,37,47,57 * * * * root /usr/local/sbin/mkauth-php-logrotate\n',0o644)]:
             path.parent.mkdir(parents=True,exist_ok=True)
             stage=path.with_name(path.name+'.suite-stage')
             fd=os.open(str(stage),os.O_WRONLY|os.O_CREAT|os.O_EXCL,mode)
@@ -101,7 +101,7 @@ def install(root, backup, validator=None):
             if saved:shutil.copy2(str(saved),str(path))
             elif path.exists():path.unlink()
         raise
-    print('PHP logs: maxsize 20M, 7 rotacoes comprimidas, verificacao horaria; backup '+str(backup))
+    print('PHP logs: maxsize 20M, 7 rotacoes comprimidas, verificacao a cada 10 minutos; backup '+str(backup))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

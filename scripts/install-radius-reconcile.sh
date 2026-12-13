@@ -117,6 +117,56 @@ function mka_reconcile_query($db, $sql) {
     $GLOBALS['mka_reconcile_query_count']++;
     return $db->query($sql);
 }
+// mka-reconcile-journal-v1: write-ahead recovery plus applied-only history.
+function mka_journal_write_all($stream, $data) {
+    $offset = 0; $length = strlen($data);
+    while ($offset < $length) {
+        $written = fwrite($stream, substr($data, $offset));
+        if ($written === false || $written === 0) throw new RuntimeException('Rollback write failed');
+        $offset += $written;
+    }
+    if (!fflush($stream)) throw new RuntimeException('Rollback flush failed');
+    if (function_exists('fsync') && !fsync($stream)) throw new RuntimeException('Rollback sync failed');
+}
+function mka_journal_prepare($file, $record) {
+    $directory = dirname($file) . '/journal-pending';
+    if (is_link($directory) || is_link($file)) throw new RuntimeException('Symbolic rollback path refused');
+    if (!is_dir($directory) && !mkdir($directory, 0700)) throw new RuntimeException('Pending rollback directory failed');
+    $operation = isset($record['operation']) ? $record['operation'] : 'offline';
+    $row = isset($record['row_php_base64']) ? $record['row_php_base64'] : base64_encode(serialize($record['row']));
+    $id = hash('sha256', $operation . "\0" . $row);
+    $record['operation_id'] = $id; $record['journal_version'] = 1;
+    $encoded = json_encode($record);
+    if ($encoded === false) throw new RuntimeException('Rollback encoding failed');
+    $pending = $directory . '/' . $id . '.json';
+    $stream = @fopen($pending, 'xb');
+    if (!$stream) throw new RuntimeException('Unresolved or unwritable pending rollback; operation preserved');
+    chmod($pending, 0600);
+    try { mka_journal_write_all($stream, $encoded . "\n"); }
+    catch (Exception $error) { fclose($stream); unlink($pending); throw $error; }
+    fclose($stream);
+    return array('file'=>$file, 'pending'=>$pending, 'encoded'=>$encoded);
+}
+function mka_journal_finish($journal, $affected) {
+    // An uncertain SQL result must retain its write-ahead recovery record.
+    if ($affected === null) return;
+    if ($affected === 0) {
+        if (!unlink($journal['pending'])) throw new RuntimeException('No-op pending rollback cleanup failed');
+        return;
+    }
+    if ($affected !== 1) throw new RuntimeException('Unexpected accounting update count; pending rollback preserved');
+    $stream = @fopen($journal['file'], 'c+b');
+    if (!$stream) throw new RuntimeException('Applied journal unavailable; pending recovery preserved');
+    chmod($journal['file'],0600);
+    if (!flock($stream,LOCK_EX)) { fclose($stream); throw new RuntimeException('Applied journal lock failed; pending recovery preserved'); }
+    fseek($stream,0,SEEK_END); $before = ftell($stream);
+    try { mka_journal_write_all($stream, $journal['encoded'] . "\n"); }
+    catch (Exception $error) {
+        ftruncate($stream,$before); fflush($stream); flock($stream,LOCK_UN); fclose($stream); throw $error;
+    }
+    flock($stream,LOCK_UN); fclose($stream);
+    if (!unlink($journal['pending'])) throw new RuntimeException('Applied journal saved; pending recovery requires inspection');
+}
 function offline_guard_path($router) {
     global $cfg;
     return dirname($cfg['state_file']) . '/offline-' . md5($router) . '.json';
@@ -227,13 +277,12 @@ function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
             // Same exact-byte format already used by the reopen rollback log.
             $encoded = json_encode(array('captured_at' => date('c'), 'row_php_base64' => base64_encode(serialize($row))));
         }
-        if ($encoded === false || file_put_contents($backup, $encoded . "\n", FILE_APPEND | LOCK_EX) === false) {
-            throw new RuntimeException('Offline rollback backup failed');
-        }
-        chmod($backup, 0600);
+        $journal = mka_journal_prepare($backup, json_decode($encoded, true));
         $update = $db->prepare("UPDATE radacct SET acctstoptime=COALESCE(acctupdatetime,acctstarttime), acctterminatecause='Lost-Service' WHERE radacctid=? AND nasipaddress=? AND acctstoptime IS NULL AND acctsessionid=? AND acctupdatetime <=> ? AND acctstarttime <=> ?");
         $update->bind_param('sssss', $row['radacctid'], $router, $row['acctsessionid'], $row['acctupdatetime'], $row['acctstarttime']);
-        mka_reconcile_execute($update);
+        $updated = mka_reconcile_execute($update);
+        mka_journal_finish($journal, $updated ? $update->affected_rows : null);
+        if (!$updated) throw new RuntimeException('Offline conditional update failed; pending recovery preserved');
         if ($update->affected_rows === 1) {
             if (!isset($stats['closed'])) $stats['closed'] = 0;
             $stats['closed']++;
@@ -640,17 +689,15 @@ foreach ($nasRows as $nas) {
                 $rollbackFile = '/var/lib/mkauth_radius_ppp_reconcile/reopen-rollback-' . date('Ymd') . '.jsonl';
                 // Serialize then base64 to preserve latin1 database bytes without lossy JSON conversion.
                 $rollback = json_encode(array('saved_at' => date('c'), 'operation' => 'reopen', 'row_php_base64' => base64_encode(serialize($stopped))));
-                if ($rollback === false || file_put_contents($rollbackFile, $rollback . "\n", FILE_APPEND | LOCK_EX) === false) {
-                    throw new RuntimeException('Reopen rollback backup failed');
-                }
-                chmod($rollbackFile, 0600);
+                $journal = mka_journal_prepare($rollbackFile, json_decode($rollback, true));
                 $stmt = $db->prepare("UPDATE radacct SET acctstoptime = NULL, acctterminatecause = NULL, acctupdatetime = NOW(), acctsessiontime = ?, framedipaddress = ?, callingstationid = ?, acctsessionid = IF(? <> '', ?, acctsessionid) WHERE radacctid = ? AND acctstoptime IS NOT NULL AND acctstoptime <=> ? AND acctupdatetime <=> ?");
                 $stmt->bind_param('issssiss', $sessionSeconds, $address, $caller, $session, $session, $stopped['radacctid'], $stopped['acctstoptime'], $stopped['acctupdatetime']);
                 if (!mka_reconcile_execute($stmt)) {
                     $stats['errors']++;
                     log_line("ERROR_REOPEN login=$login radacctid={$stopped['radacctid']} error={$stmt->error}");
-                } elseif ($stmt->affected_rows === 1) {
-                    $stats['reopened']++;
+                } else {
+                    mka_journal_finish($journal, $stmt->affected_rows);
+                    if ($stmt->affected_rows === 1) $stats['reopened']++;
                 }
                 $stmt->close();
             }

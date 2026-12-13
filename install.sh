@@ -11,9 +11,19 @@ STAMP="$(date +%Y%m%d_%H%M%S)"
 BACKUP_DIR="${BACKUP_ROOT}/${STAMP}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Check free space before snapshots. Source backups remain complete logical copies.
+python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --preflight "${TARGET_ADMIN_DIR}" --needed-bytes "$(du -sk "${TARGET_ADMIN_DIR}" | awk '{printf "%.0f", $1 * 1024}')"
+mka_backup_copy() {
+  if [ "$BACKUP_ROOT" = /opt/mk-auth/backups/codex-install ]; then
+    python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --snapshot-copy "$1" --destination "$2" --snapshot-root "$BACKUP_DIR"
+  else
+    cp -a "$1" "$2"
+  fi
+}
+
 printf '[suite-progress] 0/20\n'
 
-# Release accumulated reconcile logs before generating installation backups.
+# Install bounded rotation without discarding existing reconcile diagnostics.
 bash "${SCRIPT_DIR}/scripts/install-radius-log-cleanup.sh"
 
 lint_file() {
@@ -205,29 +215,29 @@ printf '[suite-progress] 1/20\n'
 echo "[2/8] Gerando backup"
 mkdir -p "${BACKUP_DIR}/admin" "${BACKUP_DIR}/addons"
 if [ -f "${TARGET_ADMIN_DIR}/index.hhvm" ]; then
-  cp -a "${TARGET_ADMIN_DIR}/index.hhvm" "${BACKUP_DIR}/admin/index.hhvm"
+  mka_backup_copy "${TARGET_ADMIN_DIR}/index.hhvm" "${BACKUP_DIR}/admin/index.hhvm"
 fi
 if [ -f "${TARGET_ADMIN_DIR}/scripts/mk-auth.js" ]; then
   mkdir -p "${BACKUP_DIR}/admin/scripts"
-  cp -a "${TARGET_ADMIN_DIR}/scripts/mk-auth.js" "${BACKUP_DIR}/admin/scripts/mk-auth.js"
+  mka_backup_copy "${TARGET_ADMIN_DIR}/scripts/mk-auth.js" "${BACKUP_DIR}/admin/scripts/mk-auth.js"
 fi
 if [ -f "${TARGET_ADMIN_DIR}/rodape.php" ]; then
-  cp -a "${TARGET_ADMIN_DIR}/rodape.php" "${BACKUP_DIR}/admin/rodape.php"
+  mka_backup_copy "${TARGET_ADMIN_DIR}/rodape.php" "${BACKUP_DIR}/admin/rodape.php"
 fi
 if [ -d "${TARGET_ADDONS_DIR}/dashboard" ]; then
-  cp -a "${TARGET_ADDONS_DIR}/dashboard" "${BACKUP_DIR}/addons/dashboard"
+  mka_backup_copy "${TARGET_ADDONS_DIR}/dashboard" "${BACKUP_DIR}/addons/dashboard"
 fi
 if [ -d "${TARGET_ADDONS_DIR}/busca_inteligente" ]; then
-  cp -a "${TARGET_ADDONS_DIR}/busca_inteligente" "${BACKUP_DIR}/addons/busca_inteligente"
+  mka_backup_copy "${TARGET_ADDONS_DIR}/busca_inteligente" "${BACKUP_DIR}/addons/busca_inteligente"
 fi
 if [ -d "${TARGET_ADDONS_DIR}/dashboard-legado" ]; then
-  cp -a "${TARGET_ADDONS_DIR}/dashboard-legado" "${BACKUP_DIR}/addons/dashboard-legado"
+  mka_backup_copy "${TARGET_ADDONS_DIR}/dashboard-legado" "${BACKUP_DIR}/addons/dashboard-legado"
 fi
 if [ -d "${TARGET_ADDONS_DIR}/busca_inteligente-legado" ]; then
-  cp -a "${TARGET_ADDONS_DIR}/busca_inteligente-legado" "${BACKUP_DIR}/addons/busca_inteligente-legado"
+  mka_backup_copy "${TARGET_ADDONS_DIR}/busca_inteligente-legado" "${BACKUP_DIR}/addons/busca_inteligente-legado"
 fi
 if [ -d "${TARGET_ADDONS_DIR}/shared" ]; then
-  cp -a "${TARGET_ADDONS_DIR}/shared" "${BACKUP_DIR}/addons/shared"
+  mka_backup_copy "${TARGET_ADDONS_DIR}/shared" "${BACKUP_DIR}/addons/shared"
 fi
 
 printf '[suite-progress] 2/20\n'
@@ -244,7 +254,7 @@ php "${SCRIPT_DIR}/scripts/restore-native-notifications.php" "${TARGET_ADMIN_DIR
 echo "[3/8] Instalando arquivos"
 for addon in rel_clientes graf_faturamento rel_cli_offline clientes_score rel_plano rel_bloqueados rel_desativados; do
   if [ -d "${TARGET_ADDONS_DIR}/${addon}" ]; then
-    cp -a "${TARGET_ADDONS_DIR}/${addon}" "${BACKUP_DIR}/addons/${addon}"
+    mka_backup_copy "${TARGET_ADDONS_DIR}/${addon}" "${BACKUP_DIR}/addons/${addon}"
   fi
   mkdir -p "${TARGET_ADDONS_DIR}/${addon}"
     # Replace addon symlinks themselves; never write through them into native MK-AUTH files.
@@ -546,3 +556,8 @@ echo "Backup salvo em: ${BACKUP_DIR}"
 
 
 
+
+# Only reached after every required installation step succeeds.
+if [ "$BACKUP_ROOT" = /opt/mk-auth/backups/codex-install ]; then
+  python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --apply --finalize-snapshot "$BACKUP_DIR" || echo '[aviso] Manutencao de armazenamento incompleta; consulte o relatorio privado. Backups preservados quando nao validados.'
+fi

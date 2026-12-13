@@ -28,6 +28,8 @@ jobs:
           php scripts/test-reconcile-open-batch.php
           php scripts/test-reconcile-snapshot-race.php
           php scripts/test-offline-guard.php
+          php scripts/test-reconcile-journal.php
+          python scripts/test-reconcile-journal-patch.py
           php scripts/test-radius-status-bootstrap.php
           python scripts/test-reconcile-performance.py
           python scripts/test-reconcile-routeros-login.py

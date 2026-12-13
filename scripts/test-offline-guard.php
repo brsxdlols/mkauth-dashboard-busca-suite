@@ -10,7 +10,7 @@ class StatementFixture {
  public $db,$sql,$affected_rows=0;
  function __construct($db,$sql){$this->db=$db;$this->sql=$sql;}
  function bind_param($types,&...$args){}
- function execute(){if(strpos($this->sql,'UPDATE')===0){$this->db->closed++;$this->affected_rows=1;}}
+ function execute(){if(strpos($this->sql,'UPDATE')===0){$this->db->closed++;$this->affected_rows=1;}return true;}
  function get_result(){return new ResultFixture($this->db->rows);}
  function close(){}
 }
@@ -69,4 +69,4 @@ try{
  $many=array();for($i=1;$i<=30;$i++){$r=$row;$r['radacctid']=$i;$r['username']='absent'.$i;$many[]=$r;}
  check_case('mass absence', $many,$other,$prior,0);
  echo "$tests guard tests passed\n";
-}finally{foreach(glob($dir.'/*') as $file)unlink($file);rmdir($dir);}
+}finally{foreach(glob($dir.'/journal-pending/*') as $file)unlink($file);if(is_dir($dir.'/journal-pending'))rmdir($dir.'/journal-pending');foreach(glob($dir.'/*') as $file)unlink($file);rmdir($dir);}
