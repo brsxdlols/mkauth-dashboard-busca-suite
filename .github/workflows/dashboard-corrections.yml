@@ -12,6 +12,7 @@ jobs:
         image: mariadb:10.11
         env:
           MARIADB_ROOT_PASSWORD: suite_fixture_password
+          MARIADB_DATABASE: suite_storage_test
         ports:
           - 3306:3306
         options: >-
@@ -19,6 +20,7 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
     env:
       MK_TEST_DB_PASSWORD: suite_fixture_password
+      MK_TEST_DB_NAME: suite_storage_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +38,7 @@ jobs:
           python scripts/test-cleanup-rollback.py
           python scripts/test-storage-maintenance.py
           python scripts/test-cleanup.py
+          php scripts/test-reconcile-journal-database.php
           python scripts/test-php-log-retention.py
           python scripts/test-logrotate-overlap.py
           python scripts/test-chrony-sources.py

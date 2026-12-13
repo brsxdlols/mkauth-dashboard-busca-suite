@@ -53,6 +53,8 @@ Do not roll back to an old cleanup worker with native-backup deletion or automat
 
 Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 14 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 14 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
 
-Remaining: full supported PHP matrix, TokuDB/InnoDB conditional-update fixtures, complete installer regressions/CI, custom policy and low-space integration, responsible closer identification, production journal rollout and natural-cron observation, selected-provider approval before main. In-memory row fixtures are not end-to-end load benchmarks. EXT4 and all provider environments have not been tested. No invented throughput or global stability result is claimed.
+Also executed successfully: real TokuDB and InnoDB fixtures using isolated suite-prefixed tables, removed in finally blocks, validating CAS races, committed journal records and repeated no-ops. The first CI revision passed the RADIUS matrix on PHP 7.1/7.3/8.0; final updated CI remains required.
+
+Remaining: complete installer regressions/CI, custom policy and low-space integration, responsible closer identification, production journal rollout and natural-cron observation, selected-provider approval before main. In-memory row fixtures are not end-to-end load benchmarks. EXT4 and all provider environments have not been tested. No invented throughput or global stability result is claimed.
 
 An approximately 95.9 MB deleted auth.log remains open by rsyslog. Preserve/recover that security evidence before reopening descriptors; this module does not signal or restart rsyslog automatically.
