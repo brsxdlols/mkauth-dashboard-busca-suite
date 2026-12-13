@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Linux fixtures only; never accesses a provider or database."""
-import datetime, fcntl, gzip, importlib.util, json, os, shutil, tempfile, time, unittest
+import datetime, fcntl, gzip, importlib.util, json, os, shutil, tempfile, time, unittest, subprocess, sys
 from pathlib import Path
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('storage',Path(__file__).with_name('storage-maintenance.py'))
@@ -85,6 +85,23 @@ class Storage(unittest.TestCase):
         second=self.base/'20261202_000000';second.mkdir();r=m.snapshot_copy(src,second/'file',second,self.base)
         self.assertEqual(r['reused_files'],1);self.assertNotEqual(src.stat().st_ino,(second/'file').stat().st_ino)
         self.assertEqual((first/'file').stat().st_ino,(second/'file').stat().st_ino)
+    def test_snapshot_native_loader_link_never_followed(self):
+        outside=self.root/'native';outside.mkdir();(outside/'data').write_text('preserved')
+        first=self.snapshot(1);(first/'native-loader').symlink_to(outside,target_is_directory=True);m.mark_success(self.root,first)
+        for n in range(2,6):self.snapshot(n)
+        m.retain_snapshots(self.root,self.config,True,self.report)
+        self.assertFalse(first.exists());self.assertEqual((outside/'data').read_text(),'preserved')
+    def test_open_reader_preserved(self):
+        p=self.log()
+        child=subprocess.Popen([sys.executable,'-c',"import sys; f=open(sys.argv[1]); print('ready',flush=True); input()",str(p)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,universal_newlines=True)
+        try:
+            self.assertEqual(child.stdout.readline().strip(),'ready');r=self.maintain()
+            self.assertTrue(p.exists());self.assertGreater(r['deferred'],0)
+        finally:child.communicate('done\n',timeout=5)
+    def test_simultaneous_module_run(self):
+        with m.exclusive(self.root/'run/mkauth-suite-storage.lock',create=True):
+            report=m.run(self.root,True)
+        self.assertTrue(report['busy'])
     def test_preflight_failure(self):
         with patch.object(m.shutil,'disk_usage',return_value=shutil._ntuple_diskusage(100,99,1)):
             with self.assertRaises(RuntimeError):m.preflight(self.root,100)

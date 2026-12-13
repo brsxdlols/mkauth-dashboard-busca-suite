@@ -11,17 +11,18 @@ class StatementFixture {
  function __construct($db,$sql){$this->db=$db;$this->sql=$sql;}
  function bind_param($types,&...$args){}
  function execute(){if(strpos($this->sql,'UPDATE')===0){$this->db->closed++;$this->affected_rows=1;}return true;}
- function get_result(){return new ResultFixture($this->db->rows);}
+ function get_result(){if(strpos($this->sql,' AS login_name ')!==false){$rows=array();if($this->db->owned)foreach($this->db->rows as $r)$rows[]=array('login_name'=>$r['username']);return new ResultFixture($rows);}return new ResultFixture($this->db->rows);}
  function close(){}
 }
-class DatabaseFixture {public $rows=array(),$closed=0;function prepare($sql){return new StatementFixture($this,$sql);}}
+class DatabaseFixture {public $rows=array(),$closed=0,$owned=true;function prepare($sql){return new StatementFixture($this,$sql);}}
 $dir=sys_get_temp_dir().'/mka-guard-test-'.bin2hex(random_bytes(8));mkdir($dir,0700);
 $cfg=array('state_file'=>$dir.'/status.json','offline_confirmation_window'=>600);
 $row=array('radacctid'=>1,'username'=>' Cliente ','acctsessionid'=>'session1','acctstarttime'=>date('Y-m-d H:i:s',time()-3600),'acctupdatetime'=>date('Y-m-d H:i:s',time()-700));
 $tests=0;
-function check_case($name,$rows,$active,$prior,$expected){
+function check_case($name,$rows,$active,$prior,$expected,$owned=true){
  global $tests;
- $db=new DatabaseFixture();$db->rows=$rows;$stats=array();$router='192.0.2.1';
+ unset($GLOBALS['mka_reconcile_scope_checked'],$GLOBALS['mka_reconcile_owned_scope']);
+ $db=new DatabaseFixture();$db->owned=$owned;$db->rows=$rows;$stats=array();$router='192.0.2.1';
  file_put_contents(offline_guard_path($router),json_encode($prior));
  offline_guard($db,$router,$active,true,null,$stats);
  if($db->closed!==$expected)throw new RuntimeException($name.' failed');
@@ -47,6 +48,7 @@ try{
  $cfg['offline_confirmation_window']=600;
  check_case('first observation',array($row),$other,array(),0);
  check_case('second observation',array($row),$other,$prior,1);
+ check_case('foreign NAS session is never closed',array($row),$other,$prior,0,false);
  check_case('present normalized',array($row),array(array('name'=>'CLIENTE','service'=>'pppoe')),$prior,0);
  check_case('empty snapshot',array($row),array(),$prior,0);
  check_case('malformed snapshot',array($row),array(array('name'=>'other')),$prior,0);

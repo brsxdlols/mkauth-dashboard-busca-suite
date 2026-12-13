@@ -39,6 +39,7 @@ jobs:
           python scripts/test-storage-maintenance.py
           python scripts/test-cleanup.py
           php scripts/test-reconcile-journal-database.php
+          php scripts/test-reconcile-scope-database.php
           python scripts/test-php-log-retention.py
           python scripts/test-logrotate-overlap.py
           python scripts/test-chrony-sources.py

@@ -2,7 +2,7 @@
 
 ## Changelog
 
-* 1.0.0: verified gzip migration, configurable bounded technical retention, successful-snapshot manifests and deduplicated backup copies, disk preflights, read-only technical inventory, applied-only journals with pending recovery, no native-backup/temporary/Docker cleanup, bounded diagnostic rotation.
+* 1.0.0: verified gzip migration, configurable bounded technical retention, successful-snapshot manifests and deduplicated backup copies, disk preflights, read-only technical inventory, applied-only journals with pending recovery, no native-backup/temporary/Docker cleanup, bounded diagnostic rotation, and native subscriber ownership isolation on shared NAS equipment.
 
 This change is not yet approved for central production distribution.
 
@@ -14,7 +14,17 @@ The previous installer only simulated cleanup; the daily job last ran before the
 
 Journal records were written before conditional UPDATEs, including possible zero-row updates. The new write-ahead journal retains a private pending record before SQL; an affected-row count of one commits a history record, zero removes only the unused pending record, and uncertain SQL/append failure preserves recovery material. This corrects no-op journal growth; it does not establish the cause of every repeated reopen.
 
-On Unix Net, 4,877 reopen records after 15:03 affected 332 distinct rows (maximum 20 repeats); 4,611 previous causes were Lost-Service. A later correlation found 4,931 reopen records versus nine suite offline records, with only six distinct rows intersecting. Most previous closes therefore cannot be attributed to this guard from these journals alone. Closure times align to five-minute boundaries. The responsible external/native closer and accounting-interim behavior remain under investigation. No native schedule or accounting timestamps were changed to mask this issue.
+### Root cause proved on the pilot
+
+The old worker treated every RADIUS PPP session on a configured NAS as belonging to the local provider. It never checked native `sis_cliente.login` or `sis_adicional.username` linked to a local parent. A shared concentrator therefore caused foreign subscriber sessions to be inserted into local `radacct` with the suite's synthetic unique ID and repeatedly reopened.
+
+Read-only correlation on Unix Net found 245 of 300 open rows on the second NAS with the exact suite-generated UID formula; 214 of those usernames were absent from both native local subscriber sources. A private 39-second SQL diagnostic captured 94 Lost-Service closes, 91 for nonlocal usernames and three for local usernames. The native selector used `acctstarttime + acctsessiontime` age; the next reconcile saw those foreign NAS sessions alive and reopened them. This establishes the dominant local close/reopen feedback loop rather than merely inferring it from file size. The diagnostic captured 88,633 bytes; previous global logging settings were restored and independently verified OFF/FILE with the original log path. Raw queries/identifiers are not included in this repository.
+
+The new boundary loads only requested NAS/open-row usernames in indexed prepared batches (maximum 500 parameters), accepts native main subscribers and additional usernames with a valid native parent, caches both positive and negative results for one run, and refuses corrections if ownership cannot be read. It filters both offline closure candidates and active reopen/insert candidates. Unknown NAS sessions are counted as `scope_ignored_active` and never modified by the suite. No provider-name allowlist or provider-specific username convention is used.
+
+The live read-only shadow found 213 owned active sessions on the first NAS and 35 on the second, excluding two and 257 respectively; one measured ownership pass took 9.696 ms and 5.293 ms, six SQL statements total. These are individual diagnostic samples, not load benchmarks. Native IDs, accounting history and registered additional connections are preserved; no native RADIUS configuration or concentrator settings were changed. Old foreign rows are not deleted or mass-rewritten: the suite simply stops recreating/reopening them and native accounting remains authoritative.
+
+Three captured closes concerned locally registered users. Their native accounting delivery still needs separate investigation; the ownership fix does not claim to repair all NAS-to-RADIUS delivery failures. The current protocol-native unique-ID policy also differs from the suite synthetic-ID formula. No heuristic UID migration is attempted, and native received accounting records remain authoritative. Technical rollback retention bounds the remaining legitimate correction history.
 
 ## Installed components and policies
 
@@ -57,10 +67,10 @@ Do not roll back to an old cleanup worker with native-backup deletion or automat
 
 ## Tests and remaining gates
 
-Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 16 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 14 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
+Executed on Linux/Python 3.7 and PHP 8.0.30 in disposable Unix Net directories: 19 storage fixtures, seven cleanup fixtures, PHP rotation conflict/idempotency rollback fixtures, nine reconciliation performance fixtures, 15 offline-guard fixtures, snapshot-race and 500–20,000-row in-memory identity fixtures, journal failure/no-op/exact-byte fixtures. The installed worker was copied to staging, upgraded, PHP-linted and upgraded again idempotently; production worker was not replaced.
 
 Also executed successfully: real TokuDB and InnoDB fixtures using isolated suite-prefixed tables, removed in finally blocks, validating CAS races, committed journal records and repeated no-ops. The first CI revision passed the RADIUS matrix on PHP 7.1/7.3/8.0; final updated CI remains required.
 
-Remaining: complete installer regressions/CI, custom policy and low-space integration, responsible closer identification, production journal rollout and natural-cron observation, selected-provider approval before main. In-memory row fixtures are not end-to-end load benchmarks. EXT4 and all provider environments have not been tested. No invented throughput or global stability result is claimed.
+Remaining: complete installer regressions/CI, custom policy and low-space integration, production scope/journal rollout and natural-cron observation, selected-provider approval before main. In-memory row fixtures are not end-to-end load benchmarks. EXT4 and all provider environments have not been tested. No invented throughput or global stability result is claimed.
 
 An approximately 95.9 MB deleted auth.log remains open by rsyslog. Preserve/recover that security evidence before reopening descriptors; this module does not signal or restart rsyslog automatically.

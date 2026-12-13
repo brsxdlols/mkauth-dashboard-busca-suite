@@ -312,11 +312,21 @@ def retain_snapshots(root, config, apply, report, current=None, deadline=None):
         held = opened_inodes(); entries = list(path.rglob('*'))
         if any((p.lstat().st_dev, p.lstat().st_ino) in held for p in entries):
             result['protected'] += 1; continue
-        # Remove only this verified suite snapshot, never follow its native-loader links.
-        for item in sorted(entries, key=lambda p:len(p.parts), reverse=True):
-            if item.is_symlink() or item.is_file(): item.unlink()
-            elif item.is_dir(): item.rmdir()
-            else: raise RuntimeError('Snapshot changed during retention')
+        # Descriptor-relative removal cannot follow a renamed directory/symlink
+        # into native data between validation and unlink. fwalk pins directories.
+        device = path.stat().st_dev
+        for folder, directories, files, descriptor in os.fwalk(str(path), topdown=False, follow_symlinks=False):
+            if os.fstat(descriptor).st_dev != device:
+                raise RuntimeError('Mounted snapshot content preserved')
+            for name in files:
+                info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+                if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                    raise RuntimeError('Snapshot changed during retention')
+                os.unlink(name, dir_fd=descriptor)
+            for name in directories:
+                info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode): os.unlink(name, dir_fd=descriptor)
+                else: os.rmdir(name, dir_fd=descriptor)
         path.rmdir(); result['removed'] += 1
 
 

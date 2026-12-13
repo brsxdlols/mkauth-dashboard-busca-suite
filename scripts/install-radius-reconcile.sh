@@ -117,6 +117,42 @@ function mka_reconcile_query($db, $sql) {
     $GLOBALS['mka_reconcile_query_count']++;
     return $db->query($sql);
 }
+// mka-reconcile-owner-scope-v1: a shared NAS does not establish local ownership.
+function mka_reconcile_scope_load($db, $names) {
+    if (!isset($GLOBALS['mka_reconcile_scope_checked'])) $GLOBALS['mka_reconcile_scope_checked'] = array();
+    if (!isset($GLOBALS['mka_reconcile_owned_scope'])) $GLOBALS['mka_reconcile_owned_scope'] = array();
+    $pending = array();
+    foreach ($names as $name) {
+        $name = trim((string)$name); $key = strtolower($name);
+        if ($key !== '' && !isset($GLOBALS['mka_reconcile_scope_checked'][$key])) {
+            $pending[$name] = true; $pending[$key] = true;
+        }
+    }
+    foreach (array_chunk(array_keys($pending), 500) as $chunk) {
+        $placeholders = implode(',',array_fill(0,count($chunk),'?'));
+        $queries = array(
+            "SELECT login AS login_name FROM sis_cliente WHERE login IN (".$placeholders.")",
+            "SELECT a.username AS login_name FROM sis_adicional a INNER JOIN sis_cliente c ON c.login=a.login WHERE a.username IN (".$placeholders.")"
+        );
+        $owned = array();
+        foreach ($queries as $sql) {
+            $statement = $db->prepare($sql);
+            if (!$statement) throw new RuntimeException('Native subscriber scope unavailable; no unscoped correction allowed');
+            $statement->bind_param(str_repeat('s',count($chunk)), ...$chunk);
+            if (!mka_reconcile_execute($statement)) throw new RuntimeException('Native subscriber scope read failed; correction refused');
+            $result = $statement->get_result();
+            if ($result === false) throw new RuntimeException('Native subscriber scope result unavailable; code='.(int)$statement->errno);
+            while ($row = $result->fetch_assoc()) $owned[strtolower(trim($row['login_name']))] = true;
+            $statement->close();
+        }
+        foreach ($chunk as $name) $GLOBALS['mka_reconcile_scope_checked'][strtolower(trim($name))] = true;
+        foreach ($owned as $name => $value) $GLOBALS['mka_reconcile_owned_scope'][$name] = true;
+    }
+}
+function mka_reconcile_is_owned($name) {
+    $key = strtolower(trim((string)$name));
+    return $key !== '' && isset($GLOBALS['mka_reconcile_owned_scope'][$key]);
+}
 // mka-reconcile-journal-v1: write-ahead recovery plus applied-only history.
 function mka_journal_write_all($stream, $data) {
     $offset = 0; $length = strlen($data);
@@ -236,8 +272,11 @@ function offline_guard($db, $router, $active, $apply, $onlyLogin, &$stats) {
     $stmt->bind_param('s', $router);
     mka_reconcile_execute($stmt);
     $result = $stmt->get_result();
-    $rows = array(); $logins = array(); $absent = array();
-    while ($row = $result->fetch_assoc()) {
+    $rows = array(); $logins = array(); $absent = array(); $nativeRows = array(); $scopeNames = array();
+    while ($row = $result->fetch_assoc()) { $nativeRows[] = $row; $scopeNames[] = $row['username']; }
+    mka_reconcile_scope_load($db, $scopeNames);
+    foreach ($nativeRows as $row) {
+        if (!mka_reconcile_is_owned($row['username'])) continue;
         $login = strtolower(trim($row['username']));
         $logins[$login] = true;
         if (!isset($present[$login])) { $rows[] = $row; $absent[$login] = true; }
@@ -625,6 +664,9 @@ foreach ($nasRows as $nas) {
         continue;
     }
     $stats['routers_ok']++;
+    // mka-owner-snapshot-v1: validate main/additional subscribers in bounded batches.
+    $scopeNames = array(); foreach ($active as $entry) if (isset($entry['name'])) $scopeNames[] = $entry['name'];
+    mka_reconcile_scope_load($db, $scopeNames);
     offline_guard($db, $router, $active, $apply, $onlyLogin, $stats);
     $openStmt = $db->prepare("SELECT radacctid, username, acctsessionid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE nasipaddress=? AND acctstoptime IS NULL");
     if (!$openStmt) throw new RuntimeException('Open accounting snapshot prepare failed');
@@ -644,6 +686,10 @@ foreach ($nasRows as $nas) {
         if ($allowedServices && !isset($allowedServices[$service])) continue;
         if (isset($ppp['radius']) && (string)$ppp['radius'] !== 'true') continue;
 
+        if (!mka_reconcile_is_owned($login)) {
+            if (!isset($stats['scope_ignored_active'])) $stats['scope_ignored_active'] = 0;
+            $stats['scope_ignored_active']++; continue;
+        }
         $stats['active_seen']++;
         $address = isset($ppp['address']) ? $ppp['address'] : '';
         $caller = isset($ppp['caller-id']) ? $ppp['caller-id'] : '';
