@@ -22,11 +22,14 @@ $searchStats=array(
 );
 $currentStatSearch = array_key_exists('busca', $_GET) ? strtolower(trim((string)$_GET['busca'])) : null;
 if (!empty($isMultiBusiness)) $searchStats = array_merge(array_slice($searchStats, 0, 6), array_slice($searchStats, 8, 2));
+require_once __DIR__.'/../shared/layout_mode.php';
+if(mka_suite_get_search_disabled_card($link)==='s'){
 $stats['disabled'] = 0;
 $statsDisabled = mysqli_query($link, "SELECT COUNT(*) total FROM sis_cliente c WHERE $grupos c.cli_ativado='n'");
 if ($statsDisabled && ($sr = mysqli_fetch_assoc($statsDisabled))) $stats['disabled'] = (int)$sr['total'];
 // Disabled customers are separate from the existing active-customer totals.
 $searchStats[] = array('Desativados', $stats['disabled'], null, '?busca=desativado', 'is-disabled', 'fa-user-slash');
+}
 // Keep billing exceptions last.
 $billingStats = array(); $orderedStats = array();
 foreach ($searchStats as $stat) {
@@ -51,8 +54,9 @@ $searchStats = array_merge($orderedStats, $todayCards, $billingStats);
 <style>.search-stat-card.is-disabled{--accent:#6b7280;--card-bg:linear-gradient(145deg,#7b818b,#626975);color:#fff}.search-stat-card.is-today-install{--accent:#7460c6;--card-bg:linear-gradient(145deg,#947be5,#7054bd)}.search-stat-card.is-today-ticket{--accent:#087c91;--card-bg:linear-gradient(145deg,#20aabe,#087c91)}@media(min-width:1200px){.search-stat-grid .search-stat-card{flex:1 1 116px;max-width:140px}}@media(min-width:1200px){.search-stat-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.search-stat-grid .search-stat-card{min-width:0;max-width:none;width:auto;box-sizing:border-box}}@media(min-width:1500px){.search-stat-grid{grid-template-columns:repeat(13,minmax(0,1fr))}.search-stat-grid .search-stat-card{padding:9px 8px}.search-stat-grid .search-stat-value{font-size:24px}.search-stat-grid .search-stat-percent{font-size:9px}.search-stat-grid .search-stat-number-row{gap:2px}.search-stat-grid .search-stat-label{font-size:9px;max-width:calc(100% - 24px)}}@media(min-width:1850px){.search-stat-grid .search-stat-value{font-size:28px}.search-stat-grid .search-stat-percent{font-size:10px}}.search-stat-grid .search-stat-card .search-stat-icon{width:20px;height:20px;font-size:11px;top:9px;right:8px;border-radius:6px}.search-stat-grid .search-stat-card .search-stat-label{max-width:calc(100% - 28px);overflow-wrap:anywhere}.search-stat-grid .is-today-install .search-stat-number-row,.search-stat-grid .is-today-ticket .search-stat-number-row{flex-direction:column;align-items:flex-start;gap:3px;white-space:normal}.search-stat-grid .is-today-install .search-stat-percent,.search-stat-grid .is-today-ticket .search-stat-percent{font-size:9px;line-height:1.15}.search-stat-grid .is-today-install .search-stat-value,.search-stat-grid .is-today-ticket .search-stat-value{font-variant-numeric:tabular-nums;letter-spacing:0}@media(max-width:560px){.search-stat-grid .is-today-install,.search-stat-grid .is-today-ticket{height:76px}}
 @media(max-width:560px){.search-stat-grid{align-items:stretch}.search-stat-grid .search-stat-card{height:76px;box-sizing:border-box}.search-stat-grid .search-stat-card.is-primary{grid-column:1 / -1;height:76px}.search-stat-grid .search-stat-card .search-stat-label{max-width:calc(100% - 30px);margin-bottom:5px}.search-stat-grid .search-stat-card .search-stat-number-row{margin-top:auto}.search-stat-grid .search-stat-card.is-today-install,.search-stat-grid .search-stat-card.is-today-ticket{height:76px}}
 @media(min-width:1200px) and (max-width:1499.98px){.search-stat-grid{box-sizing:border-box;min-width:0}.search-stat-grid .search-stat-card.is-primary{grid-column:span 2}}
+@media(max-width:560px){.search-stat-grid.has-even-cards .search-stat-card.is-primary{grid-column:auto}}
 </style>
-<div class="search-stat-grid no_print" aria-label="Resumo de clientes">
+<div class="search-stat-grid no_print <?=count($searchStats)%2===0?'has-even-cards':''?>" aria-label="Resumo de clientes">
 <?php foreach($searchStats as $stat){
     $targetStatSearch = null;
     if (strpos($stat[3], '?busca=') !== false) { $statQuery = array(); parse_str((string)parse_url($stat[3], PHP_URL_QUERY), $statQuery); $targetStatSearch = isset($statQuery['busca']) ? strtolower(trim((string)$statQuery['busca'])) : ''; }

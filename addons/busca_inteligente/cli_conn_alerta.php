@@ -11,6 +11,24 @@
         .alert-search{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr)) minmax(210px,1.3fr) auto;gap:9px;align-items:end;margin:0 15px 14px;padding:14px;border:1px solid #dbe5f0;border-radius:16px;background:#fff;box-shadow:0 8px 22px rgba(15,23,42,.04)}.alert-field{display:flex;flex-direction:column;gap:5px}.alert-field label{font-size:12px;font-weight:700;color:#334155}.alert-field input{width:100%;height:42px;padding:0 11px;border:1px solid #cbd8e6;border-radius:10px;box-sizing:border-box}.alert-search button{height:42px;padding:0 22px;border:0;border-radius:11px;background:#1268db;color:#fff;font-weight:700}
         .alert-count{margin:0 15px 10px;font-weight:700;color:#334155}.alert-table-wrap{margin:0 15px 18px;border:1px solid #dbe5f0;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 8px 22px rgba(15,23,42,.05)}.alert-table{margin:0!important}.alert-table thead th{padding:13px 12px;background:#27313d;color:#fff;border:0}.alert-table td{padding:11px 12px;vertical-align:middle}.alert-table a{color:#193755;text-decoration:none;font-weight:700}.alert-table a:hover{color:#1268db;text-decoration:underline}
         @media(max-width:1100px){.alert-search{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.alert-search{grid-template-columns:1fr 1fr}.alert-table-wrap{overflow-x:auto}}@media(max-width:520px){.alert-toolbar span{display:none}.alert-search{grid-template-columns:1fr;margin-inline:8px}.alert-count,.alert-table-wrap{margin-inline:8px}}
+
+        .alert-search,.alert-search *{box-sizing:border-box}.alert-field{min-width:0}.alert-field input{min-width:0;max-width:100%}
+        @media(max-width:700px){
+         .alert-table-wrap{overflow:visible;min-width:0;max-width:100%}
+         .alert-table,.alert-table tbody{display:block;width:100%;min-width:0;max-width:100%}
+         .alert-table thead{display:none}
+         .alert-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:12px;border-bottom:1px solid #dbe5f0;width:100%;box-sizing:border-box}
+         .alert-table tbody tr:last-child{border-bottom:0}
+         .alert-table tbody td{display:block;padding:0;border:0;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+         .alert-table tbody td:first-child{grid-column:1/-1;font-size:13px}
+         .alert-table tbody td:nth-child(2){grid-column:1/-1;grid-row:3;color:#61738b}
+         .alert-table tbody td:nth-child(3){grid-column:1;grid-row:2}
+         .alert-table tbody td:nth-child(4){grid-column:2;grid-row:2;white-space:nowrap;font-weight:700}
+         .alert-table tbody td:nth-child(4)::before{content:'Quedas: ';font-weight:400}
+         .alert-table tbody td[colspan]{grid-column:1/-1;grid-row:auto}
+         .alert-search input[type=date]{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;max-width:100%}
+         .alert-search input[type=date]::-webkit-date-and-time-value{text-align:left}
+        }
     </style>
     <?php require_once __DIR__.'/../shared/support_navigation.php';mka_support_navigation($link,$Manifest,(string)$usuario_logado,'alerts'); ?>
 <?php

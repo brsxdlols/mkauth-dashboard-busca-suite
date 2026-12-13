@@ -30,6 +30,7 @@ require_once __DIR__ . '/../shared/layout_mode.php';
     $suite_support_destination = mka_suite_get_support_destination($link);
     if(isset($_POST['suite_support_destination']))$suite_support_destination=$_POST['suite_support_destination']==='busca'?'busca':'native';
     $suite_live_search = mka_suite_get_live_search($link);
+    $suite_search_show_disabled = mka_suite_get_search_disabled_card($link);
     $trust_unlock_settings = mka_suite_get_trust_unlock_settings($link);
     $trust_unlock_mode = $trust_unlock_settings['mode'];
     $trust_unlock_fixed_days = $trust_unlock_settings['fixed_days'];
@@ -62,6 +63,7 @@ require_once __DIR__ . '/../shared/layout_mode.php';
     $suite_layout_mode = isset($_POST['suite_layout_mode']) ? $_POST['suite_layout_mode'] : $suite_layout_mode;
     $suite_layout_mode = mka_suite_normalize_layout_mode($suite_layout_mode);
     $suite_live_search = isset($_POST['suite_live_search']) ? mka_suite_normalize_live_search($_POST['suite_live_search']) : $suite_live_search;
+    $suite_search_show_disabled = isset($_POST['suite_search_show_disabled']) ? mka_suite_normalize_search_disabled_card($_POST['suite_search_show_disabled']) : $suite_search_show_disabled;
     $trust_unlock_mode = isset($_POST['trust_unlock_mode']) ? mka_suite_normalize_trust_unlock_mode($_POST['trust_unlock_mode']) : $trust_unlock_mode;
     $trust_unlock_fixed_days = isset($_POST['trust_unlock_fixed_days']) ? max(1, min(10, (int) $_POST['trust_unlock_fixed_days'])) : $trust_unlock_fixed_days;
     $trust_unlock_recent_days = isset($_POST['trust_unlock_recent_days']) && in_array((int) $_POST['trust_unlock_recent_days'], array(3, 7, 15), true) ? (int) $_POST['trust_unlock_recent_days'] : $trust_unlock_recent_days;
@@ -142,6 +144,16 @@ require_once __DIR__ . '/../shared/layout_mode.php';
                                     <option value="s" <?php echo $suite_live_search === 's' ? 'selected' : ''; ?>>Sim</option>
                                     <option value="n" <?php echo $suite_live_search === 'n' ? 'selected' : ''; ?>>Não</option>
                                 </select>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td>Exibir card Desativados na Busca
+                                <select name="suite_search_show_disabled">
+                                    <option value="s" <?= $suite_search_show_disabled==='s'?'selected':'' ?>>Sim</option>
+                                    <option value="n" <?= $suite_search_show_disabled==='n'?'selected':'' ?>>Não</option>
+                                </select>
+                                <small>Ocultar o card mantém a pesquisa de clientes desativados disponível.</small>
                             </td>
                         </tr>
 
@@ -389,6 +401,7 @@ require_once __DIR__ . '/../shared/layout_mode.php';
         mka_suite_set_layout_mode($link, $suite_layout_mode);
         mka_suite_set_support_destination($link, $suite_support_destination);
         mka_suite_set_live_search($link, $suite_live_search);
+        mka_suite_set_search_disabled_card($link, $suite_search_show_disabled);
         mka_suite_set_trust_unlock_settings($link, $trust_unlock_mode, $trust_unlock_fixed_days, $trust_unlock_recent_days);
         mka_suite_set_top_spacing($link, $suite_top_spacing);
         mka_suite_set_header_spacing($link, $suite_header_spacing);

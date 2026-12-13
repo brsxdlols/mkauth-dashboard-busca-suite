@@ -9,5 +9,7 @@ with tempfile.TemporaryDirectory() as folder:
  assert first.count(b'add_menu.clientes(')==5
  assert first.count(b'add_menu.provedor(')==1
  assert b'Controle de Planos' in first
+ assert first.count(b'add_menu.conexoes(')==1
+ assert b'/busca_inteligente/cli_conn_alerta.php' in first
  assert first.count(b'add_menu.financeiro(')==1
- print('PASS report menus: seven links, correct categories, custom entries preserved, idempotent')
+ print('PASS report menus: eight links, correct categories, custom entries preserved, idempotent')

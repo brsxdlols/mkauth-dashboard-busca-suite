@@ -20,7 +20,7 @@ function rc_query($db,$sql,$params=array()){
  if(!$q->execute())throw new RuntimeException('Consulta indisponível');
  $result=$q->get_result();$rows=$result->fetch_all(MYSQLI_ASSOC);$q->close();return $rows;
 }
-function rc_kind($kind){return in_array($kind,array('instalacao','reativacao','cancelamento','adicional'),true)?$kind:'todos';}
+function rc_kind($kind){return in_array($kind,array('instalacao','reativacao','cancelamento','adicional','instalacoes_reativacoes'),true)?$kind:'todos';}
 function rc_sort_events($a,$b){return strcmp($b['date'],$a['date']);}
 function rc_money($v){return 'R$ '.number_format((float)$v,2,',','.');}
 function rc_date($v){$stamp=strtotime($v);return $stamp?date('d/m/Y H:i',$stamp):'—';}
@@ -70,7 +70,7 @@ function rc_event_sections($events,$kind,$query){
   'ativacoes'=>array('title'=>'Ativações','tone'=>'green','kinds'=>array('instalacao','adicional')),
   'cancelamentos'=>array('title'=>'Cancelamentos','tone'=>'red','kinds'=>array('cancelamento')),
   'reativacoes'=>array('title'=>'Reativações','tone'=>'purple','kinds'=>array('reativacao'))
- ):array($kind=>array('title'=>array('instalacao'=>'Instalações','cancelamento'=>'Cancelamentos','reativacao'=>'Reativações','adicional'=>'Novos adicionais')[$kind],'tone'=>array('instalacao'=>'green','cancelamento'=>'red','reativacao'=>'purple','adicional'=>'cyan')[$kind],'kinds'=>array($kind)));
+ ):array($kind=>array('title'=>array('instalacao'=>'Instalações','cancelamento'=>'Cancelamentos','reativacao'=>'Reativações','adicional'=>'Novos adicionais','instalacoes_reativacoes'=>'Instalações e reativações')[$kind],'tone'=>array('instalacao'=>'green','cancelamento'=>'red','reativacao'=>'purple','adicional'=>'cyan','instalacoes_reativacoes'=>'green')[$kind],'kinds'=>$kind==='instalacoes_reativacoes'?array('instalacao','reativacao'):array($kind)));
  $sections=array();
  foreach($specs as$key=>$spec){
   $rows=array_values(array_filter($events,function($event)use($spec){return in_array($event['kind'],$spec['kinds'],true);}));
@@ -79,4 +79,31 @@ function rc_event_sections($events,$kind,$query){
   $sections[$key]=$spec+array('total'=>$total,'pages'=>$pages,'page'=>$page,'param'=>$param,'rows'=>array_slice($rows,($page-1)*50,50));
  }
  return $sections;
+}
+
+// Shared, scoped movement source for the screen and complete PDF exports.
+function rc_movement_events($conn,$scope,$period,$search='',$dimension='cidade',$value=''){
+ if(!in_array($dimension,array('cidade','bairro','estado','plano','vendedor','tecnico'),true))throw new InvalidArgumentException('Filtro inválido');
+ $events=array();
+  $where="($scope)";$params=array();
+  if($value!==''){$where.=" AND c.`$dimension`=?";$params[]=$value;}
+  if($search!==''){$where.=" AND (LOCATE(?,c.nome)>0 OR LOCATE(?,c.login)>0)";$params[]=$search;$params[]=$search;}
+  $columns="c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.cidade,c.endereco,c.numero,c.`$dimension` segment";
+  foreach(array('instalacao'=>'data_ins','cancelamento'=>'data_desativacao') as $type=>$date){
+   $rows=rc_query($conn,"SELECT $columns,c.`$date` event_date FROM sis_cliente c WHERE $where AND c.`$date`>=? AND c.`$date`<?",array_merge($params,array($period['from'],$period['until'])));
+   foreach($rows as $row)$events[]=rc_event($row,$type,$row['event_date']);
+  }
+  // Native logs use dd/mm/YYYY text. Count reactivated clients once per period,
+  // as the previous report did, but retain the latest recorded date for display.
+  $rows=rc_query($conn,"SELECT $columns,MAX(STR_TO_DATE(l.data,'%d/%m/%Y %H:%i:%s')) event_date FROM sis_logs l INNER JOIN sis_cliente c ON c.login=l.login WHERE $where AND l.registro LIKE '%ativou o cliente%' AND l.registro NOT LIKE '%desativou%' AND l.data LIKE ? GROUP BY c.nome,c.login,c.uuid_cliente,c.cli_ativado,c.cidade,c.endereco,c.numero,c.`$dimension`",array_merge($params,array($period['loglike'])));
+  foreach($rows as $row)$events[]=rc_event($row,'reativacao',$row['event_date']);
+  $rows=rc_query($conn,"SELECT $columns,l.data event_date,l.registro detail FROM sis_logs l INNER JOIN sis_adicional a ON TRIM(SUBSTRING_INDEX(SUBSTRING(l.registro,22),' -',1))=a.username INNER JOIN sis_cliente c ON c.login=a.login WHERE $where AND l.registro LIKE 'inseriu o adicional:%' AND l.data LIKE ?",array_merge($params,array($period['loglike'])));
+  foreach($rows as $row){$row['event_date']=str_replace('/','-',$row['event_date']);$events[]=rc_event($row,'adicional',date('Y-m-d H:i:s',strtotime($row['event_date'])), $row['detail']);}
+  usort($events,'rc_sort_events');
+ return $events;
+}
+
+function rc_download_url($kind){
+ global $rcTab,$value;
+ return 'art_trt_pdf.php'.rc_url(array('tipo'=>$kind,'valor'=>$rcTab==='segmentos'?$value:''));
 }

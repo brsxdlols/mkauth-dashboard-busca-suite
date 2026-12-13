@@ -62,3 +62,17 @@ body.rc-body #container-sistema{min-width:0;grid-template-columns:15px minmax(0,
  .rc-main .rc-event-table .rc-event-segment{display:none}
  .rc-main .rc-event-table .rc-event-place{display:inline;color:#506782}
 }
+
+.rc-stat-card{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rc-stat-card>.rc-stat{flex:1}
+.rc-main .rc-card-download{display:block;text-align:center;font-size:12px;font-weight:600;padding:6px 8px;border:1px solid #cbdaf0;border-radius:7px;background:#f7faff;color:#245681}
+.rc-main .rc-card-download:hover{background:#eaf1fb}
+.rc-section-tools{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;font-size:12px}
+.rc-main .rc-section-download{display:inline-flex;align-items:center;justify-content:center;color:#fff;border:1px solid #ffffffaa;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.rc-main .rc-section-download:hover{background:#ffffff22}
+@media(max-width:600px){.rc-section-tools{gap:4px;flex-direction:column;align-items:flex-end}.rc-main .rc-section-download{font-size:10px;padding:4px 6px}}
+@media print{.rc-card-download,.rc-section-download{display:none!important}}
+
+.rc-main .rc-download-combined{display:inline-flex;align-items:center;justify-content:center;border:1px solid #13865f;border-radius:8px;padding:9px 14px;color:#06734f;background:#effbf5;font-weight:600;white-space:normal;text-align:center;font-size:12px}
+
+@media(min-width:1101px){.rc-movement-cards{grid-template-columns:repeat(6,minmax(0,1fr))}}

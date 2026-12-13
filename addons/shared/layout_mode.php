@@ -49,6 +49,7 @@ function mka_suite_layout_columns() {
             'suite_top_spacing' => "INT NOT NULL DEFAULT 16",
             'suite_header_spacing' => "INT NOT NULL DEFAULT 0",
             'suite_live_search' => "VARCHAR(1) NOT NULL DEFAULT 's'",
+            'suite_search_show_disabled' => "VARCHAR(1) NOT NULL DEFAULT 's'",
             'suite_support_destination' => "VARCHAR(8) NOT NULL DEFAULT 'native'",
             'suite_dashboard_support_destination' => "VARCHAR(8) NOT NULL DEFAULT 'busca'",
             'suite_dashboard_installations_destination' => "VARCHAR(8) NOT NULL DEFAULT 'busca'",
@@ -440,4 +441,17 @@ if(!function_exists('mka_suite_get_show_shortcuts')){
   $result=$conn->query('SELECT suite_show_shortcuts FROM dashboard_am_sis_cfg ORDER BY id DESC LIMIT 1');
   $row=$result?$result->fetch_assoc():null;return $row&&$row['suite_show_shortcuts']==='s';
  }
+}
+
+function mka_suite_normalize_search_disabled_card($value){return $value==='n'?'n':'s';}
+function mka_suite_get_search_disabled_card($conn){
+ if(!($conn instanceof mysqli))return 's';
+ try{$result=@mysqli_query($conn,'SELECT suite_search_show_disabled FROM dashboard_am_sis_cfg ORDER BY id DESC LIMIT 1');}catch(Throwable $e){return 's';}
+ if($result&&($row=mysqli_fetch_assoc($result)))return mka_suite_normalize_search_disabled_card($row['suite_search_show_disabled']);
+ return 's';
+}
+function mka_suite_set_search_disabled_card($conn,$value){
+ if(!($conn instanceof mysqli))return false;
+ $value=mka_suite_normalize_search_disabled_card($value);
+ return (bool)@mysqli_query($conn,"UPDATE dashboard_am_sis_cfg SET suite_search_show_disabled='$value' WHERE id=1");
 }
