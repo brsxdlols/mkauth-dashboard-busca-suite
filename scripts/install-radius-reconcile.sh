@@ -72,6 +72,10 @@ CRON_INTERVAL=$(mka_reconcile_schedule "$CRON_FILE")
 
 mkdir -p "$SCRIPT_DIR" "$BACKUP_DIR" "$STATE_DIR" "$DASHBOARD_DIR"
 chmod 755 "$STATE_DIR"
+test ! -L "$SCRIPT_DIR/mkauth_radius_journal_sync.py" || { echo 'Helper de journal simbolico preservado.' >&2; exit 1; }
+python3 -m py_compile "$INSTALLER_DIR/mkauth_radius_journal_sync.py"
+if [ -f "$SCRIPT_DIR/mkauth_radius_journal_sync.py" ]; then cp -a "$SCRIPT_DIR/mkauth_radius_journal_sync.py" "$BACKUP_DIR/"; fi
+install -m 0700 "$INSTALLER_DIR/mkauth_radius_journal_sync.py" "$SCRIPT_DIR/mkauth_radius_journal_sync.py"
 
 if [ -f "$SCRIPT_FILE" ]; then
   cp -a "$SCRIPT_FILE" "$BACKUP_DIR/$(basename "$SCRIPT_FILE").bak"
@@ -137,11 +141,13 @@ function mka_reconcile_scope_load($db, $names) {
         $owned = array();
         foreach ($queries as $sql) {
             $statement = $db->prepare($sql);
-            if (!$statement) throw new RuntimeException('Native subscriber scope unavailable; no unscoped correction allowed');
-            $statement->bind_param(str_repeat('s',count($chunk)), ...$chunk);
-            if (!mka_reconcile_execute($statement)) throw new RuntimeException('Native subscriber scope read failed; correction refused');
+            if (!$statement) throw new RuntimeException('Native subscriber scope unavailable; no unscoped correction allowed',7101);
+            $bindings = array(str_repeat('s',count($chunk)));
+            foreach (array_keys($chunk) as $index) $bindings[] =& $chunk[$index];
+            if (!call_user_func_array(array($statement,'bind_param'),$bindings)) throw new RuntimeException('Native scope parameter binding failed',7102);
+            if (!mka_reconcile_execute($statement)) throw new RuntimeException('Native subscriber scope read failed; correction refused',7103);
             $result = $statement->get_result();
-            if ($result === false) throw new RuntimeException('Native subscriber scope result unavailable; code='.(int)$statement->errno);
+            if ($result === false) throw new RuntimeException('Native subscriber scope result unavailable; code='.(int)$statement->errno,7104);
             while ($row = $result->fetch_assoc()) $owned[strtolower(trim($row['login_name']))] = true;
             $statement->close();
         }
@@ -154,6 +160,37 @@ function mka_reconcile_is_owned($name) {
     return $key !== '' && isset($GLOBALS['mka_reconcile_owned_scope'][$key]);
 }
 // mka-reconcile-journal-v1: write-ahead recovery plus applied-only history.
+function mka_journal_syncer($directory) {
+    static $contexts = array();
+    $root = realpath($directory);
+    if ($root === false) throw new RuntimeException('Rollback directory unavailable');
+    if (isset($contexts[$root])) return $contexts[$root];
+    $helper = __DIR__.'/mkauth_radius_journal_sync.py';
+    if (count($contexts) >= 4 || !function_exists('proc_open') || is_link($helper) || !is_file($helper)) throw new RuntimeException('Durable rollback service unavailable',7201);
+    $pipes = array();
+    $command = '/usr/bin/python3 -u '.escapeshellarg($helper).' --root '.escapeshellarg($root);
+    $process = proc_open($command,array(0=>array('pipe','r'),1=>array('pipe','w'),2=>array('pipe','w')),$pipes);
+    if (!is_resource($process)) throw new RuntimeException('Durable rollback service failed',7202);
+    stream_set_timeout($pipes[1],5); stream_set_blocking($pipes[2],false);
+    if (fgets($pipes[1],32) !== "READY\n") {
+        foreach ($pipes as $pipe) fclose($pipe); proc_terminate($process); proc_close($process);
+        throw new RuntimeException('Durable rollback readiness failed',7203);
+    }
+    $context = array('process'=>$process,'input'=>$pipes[0],'output'=>$pipes[1],'error'=>$pipes[2]);
+    $contexts[$root] = $context;
+    register_shutdown_function(function() use ($context) {
+        fclose($context['input']); fclose($context['output']); fclose($context['error']); proc_close($context['process']);
+    });
+    return $context;
+}
+function mka_journal_sync_stream($stream) {
+    $meta = stream_get_meta_data($stream); $path = $meta['uri'];
+    $directory = dirname($path);
+    if (basename($directory) === 'journal-pending') $directory = dirname($directory);
+    $context = mka_journal_syncer($directory);
+    $request = json_encode(array('path'=>$path))."\n";
+    if (fwrite($context['input'],$request) !== strlen($request) || !fflush($context['input']) || fgets($context['output'],32) !== "OK\n") throw new RuntimeException('Durable rollback synchronization failed; recovery record preserved',7204);
+}
 function mka_journal_write_all($stream, $data) {
     $offset = 0; $length = strlen($data);
     while ($offset < $length) {
@@ -162,7 +199,35 @@ function mka_journal_write_all($stream, $data) {
         $offset += $written;
     }
     if (!fflush($stream)) throw new RuntimeException('Rollback flush failed');
-    if (function_exists('fsync') && !fsync($stream)) throw new RuntimeException('Rollback sync failed');
+    mka_journal_sync_stream($stream);
+}
+function mka_journal_min_free_bytes() {
+    global $cfg;
+    if (isset($cfg['rollback_min_free_bytes'])) {
+        if (!is_int($cfg['rollback_min_free_bytes']) || $cfg['rollback_min_free_bytes'] < 33554432) throw new RuntimeException('Invalid rollback free-space reserve',7303);
+        return $cfg['rollback_min_free_bytes'];
+    }
+    static $minimum = null;
+    if ($minimum !== null) return $minimum;
+    $value = 268435456; $path = '/etc/mkauth-suite-storage.json';
+    if (file_exists($path) || is_link($path)) {
+        $info = @stat($path);
+        if (is_link($path) || !$info || ($info['mode'] & 0022) || $info['size'] > 65536) throw new RuntimeException('Unsafe storage policy; correction refused',7304);
+        $policy = json_decode(file_get_contents($path), true);
+        if (!is_array($policy)) throw new RuntimeException('Invalid storage policy; correction refused',7305);
+        if (isset($policy['minimum_free_bytes'])) {
+            if (!is_int($policy['minimum_free_bytes']) || $policy['minimum_free_bytes'] < 33554432) throw new RuntimeException('Invalid storage reserve; correction refused',7306);
+            $value = $policy['minimum_free_bytes'];
+        }
+    }
+    $minimum = $value; return $minimum;
+}
+function mka_reconcile_storage_ready($directory, $expected = 1048576) {
+    $unresolved = glob($directory.'/journal-pending/*.json');
+    if ($unresolved === false || count($unresolved)) throw new RuntimeException('Unresolved rollback recovery requires review; accounting correction refused',7301);
+    $free = @disk_free_space($directory);
+    if ($free === false || $free < mka_journal_min_free_bytes() + $expected) throw new RuntimeException('Insufficient rollback space; accounting correction refused',7302);
+    mka_journal_syncer($directory);
 }
 function mka_journal_prepare($file, $record) {
     $directory = dirname($file) . '/journal-pending';
@@ -173,7 +238,8 @@ function mka_journal_prepare($file, $record) {
     $id = hash('sha256', $operation . "\0" . $row);
     $record['operation_id'] = $id; $record['journal_version'] = 1;
     $encoded = json_encode($record);
-    if ($encoded === false) throw new RuntimeException('Rollback encoding failed');
+    if ($encoded === false || strlen($encoded) > 4194304) throw new RuntimeException('Rollback encoding/size refused');
+    mka_reconcile_storage_ready(dirname($file), 2*strlen($encoded)+8192);
     $pending = $directory . '/' . $id . '.json';
     $stream = @fopen($pending, 'xb');
     if (!$stream) throw new RuntimeException('Unresolved or unwritable pending rollback; operation preserved');
@@ -665,9 +731,21 @@ foreach ($nasRows as $nas) {
     }
     $stats['routers_ok']++;
     // mka-owner-snapshot-v1: validate main/additional subscribers in bounded batches.
-    $scopeNames = array(); foreach ($active as $entry) if (isset($entry['name'])) $scopeNames[] = $entry['name'];
-    mka_reconcile_scope_load($db, $scopeNames);
-    offline_guard($db, $router, $active, $apply, $onlyLogin, $stats);
+    // mka-owner-guard-errors-v1: publish a safe failure status, never fall back unscoped.
+    try {
+        $scopeNames = array(); foreach ($active as $entry) if (isset($entry['name'])) $scopeNames[] = $entry['name'];
+        mka_reconcile_scope_load($db, $scopeNames);
+        if ($apply) mka_reconcile_storage_ready(dirname($cfg['state_file']));
+        offline_guard($db, $router, $active, $apply, $onlyLogin, $stats);
+    } catch (Exception $guardError) {
+        $stats['errors']++; $stats['routers_ok']--; $stats['routers_fail']++;
+        if (!isset($stats['guard_errors'])) $stats['guard_errors'] = 0;
+        $stats['guard_errors']++;
+        $failedRouters[] = array('router'=>$router,'name'=>$routerName,'reason'=>'Validacao local ou rollback indisponivel','reason_code'=>(int)$guardError->getCode());
+        log_line('GUARD_REFUSED router='.$router.' error='.get_class($guardError).' code='.(int)$guardError->getCode());
+        continue;
+    }
+    // END mka-owner-snapshot-v1
     $openStmt = $db->prepare("SELECT radacctid, username, acctsessionid, (COALESCE(acctupdatetime,acctstarttime) < DATE_SUB(NOW(),INTERVAL 3 MINUTE)) AS accounting_stale FROM radacct WHERE nasipaddress=? AND acctstoptime IS NULL");
     if (!$openStmt) throw new RuntimeException('Open accounting snapshot prepare failed');
     $openStmt->bind_param('s', $router);
@@ -917,7 +995,7 @@ fi
 echo "Para testar manual: php $SCRIPT_FILE"
 echo "Para aplicar manual: php $SCRIPT_FILE --apply"
 echo "Para um login: php $SCRIPT_FILE --login=LOGIN --apply"
-sha256sum "$SCRIPT_FILE" "$SCRIPT_DIR/mkauth_radius_offline_guard.php" "$SCRIPT_DIR/mkauth-radacct-maintenance.sh" "$CRON_FILE" "$DASHBOARD_STATUS" > "$manifest"
+sha256sum "$SCRIPT_FILE" "$SCRIPT_DIR/mkauth_radius_offline_guard.php" "$SCRIPT_DIR/mkauth_radius_journal_sync.py" "$SCRIPT_DIR/mkauth-radacct-maintenance.sh" "$CRON_FILE" "$DASHBOARD_STATUS" > "$manifest"
 printf '%s\n' "$installer_id" > "$manifest.installer"
 printf '%s\n' "$configuration_id" > "$manifest.configuration"
 chmod 600 "$manifest" "$manifest.installer" "$manifest.configuration"

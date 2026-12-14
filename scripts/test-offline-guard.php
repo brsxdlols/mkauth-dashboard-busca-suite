@@ -9,7 +9,7 @@ class ResultFixture {public $rows;function __construct($rows){$this->rows=$rows;
 class StatementFixture {
  public $db,$sql,$affected_rows=0;
  function __construct($db,$sql){$this->db=$db;$this->sql=$sql;}
- function bind_param($types,&...$args){}
+ function bind_param(){return true;}
  function execute(){if(strpos($this->sql,'UPDATE')===0){$this->db->closed++;$this->affected_rows=1;}return true;}
  function get_result(){if(strpos($this->sql,' AS login_name ')!==false){$rows=array();if($this->db->owned)foreach($this->db->rows as $r)$rows[]=array('login_name'=>$r['username']);return new ResultFixture($rows);}return new ResultFixture($this->db->rows);}
  function close(){}

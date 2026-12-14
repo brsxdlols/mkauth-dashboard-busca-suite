@@ -16,4 +16,5 @@ try{
  $before=$GLOBALS['mka_reconcile_query_count'];mka_reconcile_scope_load($db,array('foreign','LOCAL','child'));
  if($GLOBALS['mka_reconcile_query_count']!==$before)throw new RuntimeException('Known scope was queried again');
  echo "PASS actual prepared IN queries, native main/additional joins, orphan exclusion, case/padding, bound injection and cache\n";
-}finally{$db->query('DROP TEMPORARY TABLE sis_adicional');$db->query('DROP TEMPORARY TABLE sis_cliente');}
+}catch(Exception $error){$db->query('DROP TEMPORARY TABLE sis_adicional');$db->query('DROP TEMPORARY TABLE sis_cliente');throw $error;}
+$db->query('DROP TEMPORARY TABLE sis_adicional');$db->query('DROP TEMPORARY TABLE sis_cliente');

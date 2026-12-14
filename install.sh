@@ -197,6 +197,7 @@ for addon in rel_clientes graf_faturamento rel_cli_offline clientes_score rel_pl
   lint_file "${SCRIPT_DIR}/addons/${addon}/index.php"
 done
 mkdir -p "${BACKUP_DIR}"
+chmod 0700 "${BACKUP_DIR}"
 
 # Preserve the exact, previously tested direct rule instead of downgrading it.
 if command -v python3 >/dev/null 2>&1 && [ -f "${TARGET_ADDONS_DIR}/busca_inteligente/index.php" ]; then

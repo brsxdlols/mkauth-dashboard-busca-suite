@@ -149,6 +149,27 @@ def unchanged(path, info):
     except FileNotFoundError: return False
 
 
+def active_rollback_days(directory):
+    # Filename dates follow the producer PHP clock; its timezone can differ from Python.
+    days = {datetime.date.today()}
+    status = directory/'status.json'
+    try:
+        if status.is_symlink() or not status.is_file() or status.stat().st_uid != os.geteuid() or status.stat().st_mode & 0o022 or status.stat().st_size > 65536 or status.stat().st_mtime < time.time()-86400:
+            return days
+        data = json.loads(status.read_text())
+        label = data.get('journal_day') or str(data.get('generated_at',''))[:10].replace('-','')
+        days.add(datetime.datetime.strptime(label,'%Y%m%d').date())
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return days
+
+
+def is_active_rollback(path):
+    match = ROLLBACK.fullmatch(path.name)
+    if not match: return False
+    return datetime.datetime.strptime(match.group(2),'%Y%m%d').date() in active_rollback_days(path.parent)
+
+
 def compress_rollback(path, run_lock, report, config):
     info = path.lstat(); destination = path.with_name(path.name+'.gz')
     if destination.exists() or destination.is_symlink():
@@ -162,7 +183,7 @@ def compress_rollback(path, run_lock, report, config):
             if not equivalent: raise RuntimeError('Existing gzip differs from original; both preserved')
             count = sum(1 for _ in rollback_records(destination))
             with exclusive(run_lock) as producer:
-                if producer is None or (info.st_dev, info.st_ino) in opened_inodes() or not unchanged(path, info):
+                if producer is None or is_active_rollback(path) or (info.st_dev, info.st_ino) in opened_inodes() or not unchanged(path, info):
                     report['deferred'] += 1; return
                 path.unlink(); report['resumed_compressions'] = report.get('resumed_compressions', 0)+1
                 report['validated_records'] += count
@@ -192,7 +213,7 @@ def compress_rollback(path, run_lock, report, config):
             if count == 0 and info.st_size: raise RuntimeError('Empty rollback validation')
             # Do not unlink an inode opened by a writer after the initial scan.
             with exclusive(run_lock) as producer:
-                if producer is None or (info.st_dev, info.st_ino) in opened_inodes() or not unchanged(path, info):
+                if producer is None or is_active_rollback(path) or (info.st_dev, info.st_ino) in opened_inodes() or not unchanged(path, info):
                     report['deferred'] += 1; return
                 os.chmod(str(temporary), stat.S_IMODE(info.st_mode))
                 if os.geteuid() == 0: os.chown(str(temporary), info.st_uid, info.st_gid)
@@ -220,6 +241,8 @@ def maintain_rollbacks(root, config, apply, prune, report, deadline):
     run_lock = safe(root, 'var/lib/mkauth_radius_ppp_reconcile/run.lock')
     if not run_lock.is_file():
         result['reason'] = 'Producer lock absent; all rollback files preserved'; return
+    active_days = active_rollback_days(directory)
+    result['protected_producer_days'] = sorted(day.isoformat() for day in active_days)
     today = datetime.date.today(); cutoff = time.time()-config['rollback_days']*86400
     processed = 0
     for path in sorted(directory.iterdir()):
@@ -228,7 +251,7 @@ def maintain_rollbacks(root, config, apply, prune, report, deadline):
         try: day = datetime.datetime.strptime(match.group(2), '%Y%m%d').date()
         except ValueError: continue
         info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or day >= today: continue
+        if not stat.S_ISREG(info.st_mode) or day >= today or day in active_days: continue
         if time.time() > deadline or processed + info.st_size > config['max_bytes_per_run']:
             result['budget_deferred'] = True; break
         if info.st_mtime > time.time()-60: result['deferred'] += 1; continue
@@ -247,7 +270,7 @@ def maintain_rollbacks(root, config, apply, prune, report, deadline):
             # Every expired archive must still pass CRC/schema validation before removal.
             sum(1 for _ in rollback_records(path))
             with exclusive(run_lock) as producer:
-                if producer is None or not unchanged(path, info) or (info.st_dev, info.st_ino) in opened_inodes():
+                if producer is None or is_active_rollback(path) or not unchanged(path, info) or (info.st_dev, info.st_ino) in opened_inodes():
                     result['deferred'] += 1; continue
                 path.unlink(); result['removed'] += 1; result['removed_bytes'] += info.st_size
 
@@ -387,7 +410,8 @@ def snapshot_copy(source, destination, snapshot, backup_base=None):
         if item == snapshot or item.is_symlink() or not SNAPSHOT.fullmatch(item.name): continue
         marker = item/MARKER
         if marker.is_file() and not marker.is_symlink():
-            if json.loads(marker.read_text()).get('status') == 'complete': previous = item; break
+            info = item.stat()
+            if info.st_uid == os.geteuid() and not info.st_mode & 0o077 and json.loads(marker.read_text()).get('status') == 'complete': previous = item; break
     result = dict(copied_files=0, reused_files=0, reused_bytes=0)
     def copy(src, dst):
         info = src.lstat(); dst.parent.mkdir(parents=True, exist_ok=True)
@@ -407,7 +431,7 @@ def snapshot_copy(source, destination, snapshot, backup_base=None):
                 raise RuntimeError('Symbolic previous snapshot ancestor refused')
             if prior and prior.is_file() and not prior.is_symlink():
                 old = prior.stat()
-                if (old.st_size, old.st_mode, old.st_uid, old.st_gid, old.st_mtime_ns) == (info.st_size, info.st_mode, info.st_uid, info.st_gid, info.st_mtime_ns):
+                if (old.st_size, old.st_mode, old.st_uid, old.st_gid) == (info.st_size, info.st_mode, info.st_uid, info.st_gid):
                     with src.open('rb') as left, prior.open('rb') as right: equal = digest(left) == digest(right)
                     if equal:
                         os.link(str(prior), str(dst)); reused = True
@@ -430,10 +454,39 @@ def disk_report(root):
     return dict(total=data.total, used=data.used, free=data.free, percent=percent, level=level)
 
 
+def deleted_open_files(pids=None):
+    result = dict(files=0, bytes=0, entries=[], scanned_fds=0, truncated=False)
+    known = {'/var/log/auth.log','/var/log/syslog','/var/log/kern.log','/var/log/messages',
+             '/opt/mk-auth/log/php-central.log','/opt/mk-auth/log/php-publico.log','/opt/mk-auth/log/php-admin.log'}
+    processes = [Path('/proc')/str(pid) for pid in pids] if pids is not None else Path('/proc').glob('[0-9]*')
+    seen = set(); deadline = time.monotonic()+2
+    for process in processes:
+        try:
+            name = (process/'comm').read_text().strip()
+            role = name if name in ('rsyslogd','mysqld','apache2','freeradius') else 'php-fpm' if name.startswith('php-fpm') else 'other'
+            for handle in (process/'fd').iterdir():
+                result['scanned_fds'] += 1
+                if time.monotonic()>deadline or result['scanned_fds']>25000:
+                    result['truncated']=True;return result
+                try:
+                    target = os.readlink(str(handle))
+                    if not target.endswith(' (deleted)'):continue
+                    info = handle.stat(); key=(info.st_dev,info.st_ino)
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink or not info.st_size or key in seen:continue
+                    seen.add(key);result['files']+=1;result['bytes']+=info.st_size
+                    if len(result['entries'])<20:
+                        path = target[:-10]
+                        result['entries'].append(dict(path=path if path in known else '<other deleted regular file>',bytes=info.st_size,holder_pid=int(process.name),holder_role=role))
+                except OSError:pass
+        except OSError:pass
+    return result
+
+
 def audit_technical_storage(root):
     state = safe(root, 'var/lib/mkauth_radius_ppp_reconcile')
     result = dict(rollback_files=0, rollback_bytes=0, pending_records=0, pending_bytes=0,
                   large_logs=[], external_backup_catalog=[])
+    if root == Path('/'): result['deleted_open_files'] = deleted_open_files()
     if state.is_dir():
         for path in state.iterdir():
             if ROLLBACK.fullmatch(path.name) and not path.is_symlink() and path.is_file():
@@ -459,6 +512,12 @@ def audit_technical_storage(root):
 def run(root=Path('/'), apply=False, prune=True, current=None):
     root = Path(root); config = settings(root)
     if root == Path('/') and apply and os.geteuid() != 0: raise RuntimeError('Run effective maintenance as root')
+    if root == Path('/') and apply:
+        try:
+            priority = os.getpriority(os.PRIO_PROCESS, 0)
+            if priority < 10: os.nice(10-priority)
+        except (OSError, AttributeError):
+            pass
     before = disk_report(root); start = time.monotonic()
     report = dict(module='mkauth-suite-storage-maintenance', version=VERSION,
                   time=datetime.datetime.now().isoformat(), apply=apply, disk_before=before,

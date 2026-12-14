@@ -31,6 +31,7 @@ jobs:
           php scripts/test-reconcile-journal.php
           php scripts/test-reconcile-scope.php
           python scripts/test-reconcile-scope-patch.py
+          python scripts/test-reconcile-journal-sync.py
           python scripts/test-reconcile-journal-patch.py
           php scripts/test-radius-status-bootstrap.php
           python scripts/test-reconcile-performance.py

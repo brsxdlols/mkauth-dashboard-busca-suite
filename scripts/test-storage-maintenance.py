@@ -45,6 +45,11 @@ class Storage(unittest.TestCase):
         p=self.log(content=json.dumps({'row_php_base64':'not_base64'})+'\n')
         with self.assertRaises(Exception):self.maintain()
         self.assertTrue(p.exists())
+    def test_producer_calendar_day_preserved(self):
+        p=self.log(1)
+        label=(datetime.date.today()-datetime.timedelta(days=1)).isoformat()+' 23:55:00'
+        (self.directory/'status.json').write_text(json.dumps({'generated_at':label}))
+        self.maintain();self.assertTrue(p.exists());self.assertFalse(Path(str(p)+'.gz').exists())
     def test_minimum_seven_days(self):
         (self.root/'etc').mkdir();(self.root/'etc/mkauth-suite-storage.json').write_text('{"rollback_days":6}')
         with self.assertRaises(RuntimeError):m.settings(self.root)
@@ -80,9 +85,9 @@ class Storage(unittest.TestCase):
         for n in range(2,7):self.snapshot(n)
         m.retain_snapshots(self.root,self.config,True,self.report);self.assertTrue(p.exists())
     def test_snapshot_copy_never_hardlinks_live(self):
-        src=self.root/'live';src.write_text('same');first=self.base/'20261201_000000';first.mkdir()
+        src=self.root/'live';src.write_text('same');first=self.base/'20261201_000000';first.mkdir(mode=0o700)
         m.snapshot_copy(src,first/'file',first,self.base);m.mark_success(self.root,first)
-        second=self.base/'20261202_000000';second.mkdir();r=m.snapshot_copy(src,second/'file',second,self.base)
+        second=self.base/'20261202_000000';second.mkdir(mode=0o700);os.utime(src,(time.time()+30,)*2);r=m.snapshot_copy(src,second/'file',second,self.base)
         self.assertEqual(r['reused_files'],1);self.assertNotEqual(src.stat().st_ino,(second/'file').stat().st_ino)
         self.assertEqual((first/'file').stat().st_ino,(second/'file').stat().st_ino)
     def test_snapshot_native_loader_link_never_followed(self):
@@ -102,6 +107,13 @@ class Storage(unittest.TestCase):
         with m.exclusive(self.root/'run/mkauth-suite-storage.lock',create=True):
             report=m.run(self.root,True)
         self.assertTrue(report['busy'])
+    def test_deleted_file_audit_is_read_only(self):
+        path=self.root/'private-session-name';path.write_bytes(b'fixture evidence')
+        with path.open('rb') as held:
+            path.unlink();report=m.deleted_open_files([os.getpid()])
+            self.assertTrue(any(row['bytes']==16 and row['path']=='<other deleted regular file>' for row in report['entries']))
+            self.assertEqual(held.read(),b'fixture evidence')
+            self.assertNotIn('private-session-name',json.dumps(report))
     def test_preflight_failure(self):
         with patch.object(m.shutil,'disk_usage',return_value=shutil._ntuple_diskusage(100,99,1)):
             with self.assertRaises(RuntimeError):m.preflight(self.root,100)

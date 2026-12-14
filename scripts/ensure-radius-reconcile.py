@@ -47,11 +47,12 @@ def new_schedule():
 def ensure(scripts, backup, cron_dir, state, admin):
     worker = scripts / WORKER
     guard = scripts / GUARD
+    journal_sync = scripts/'mkauth_radius_journal_sync.py'
     cron = cron_dir / 'mkauth-radius-ppp-reconcile'
     status = admin / 'addons/dashboard/radius_status.php'
     native_status = admin / 'radius_status.php'
     maintenance = scripts / 'mkauth-radacct-maintenance.sh'
-    for path in (scripts, backup, cron_dir, state, admin, worker, guard, cron, status, native_status, maintenance):
+    for path in (scripts, backup, cron_dir, state, admin, worker, guard, cron, status, native_status, maintenance, journal_sync):
         if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
             raise RuntimeError('Caminho simbolico recusado: ' + str(path))
     if (cron_dir / 'sistel-radius-ppp-reconcile').exists():
@@ -61,7 +62,7 @@ def ensure(scripts, backup, cron_dir, state, admin):
         raise RuntimeError('Cron existente sem chamada ativa ao reconciliador; preservado para revisao.')
     backup.mkdir(parents=True, exist_ok=True)
     backup.chmod(0o700)
-    artifacts = (worker, guard, cron, status, maintenance, native_status)
+    artifacts = (worker, guard, cron, status, maintenance, native_status, journal_sync)
     metadata = []
     for i, path in enumerate(artifacts):
         row = {'path': str(path), 'existed': path.exists()}
@@ -109,6 +110,9 @@ def ensure(scripts, backup, cron_dir, state, admin):
             staged = backup / (name + '.staged.php')
             staged.write_text(content, encoding='utf-8')
             subprocess.run(['php', '-l', str(staged)], check=True)
+        sync_source=(HERE/'mkauth_radius_journal_sync.py').read_text(encoding='utf-8')
+        compile(sync_source,'mkauth_radius_journal_sync.py','exec')
+        install(scripts/'mkauth_radius_journal_sync.py',sync_source,0o700)
         install(guard, template('GUARD_PHP'), 0o600)
         install(worker, template('PHP'), 0o700)
     state.mkdir(parents=True, exist_ok=True)
