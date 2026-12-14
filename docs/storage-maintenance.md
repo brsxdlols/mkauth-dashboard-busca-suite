@@ -1,10 +1,10 @@
-# Storage maintenance 1.0.0 — validation in progress
+# Storage maintenance 1.0.0
 
 ## Changelog
 
 * 1.0.0: verified gzip migration, configurable bounded technical retention, successful-snapshot manifests and deduplicated backup copies, disk preflights, read-only technical inventory, applied-only journals with pending recovery, no native-backup/temporary/Docker cleanup, bounded diagnostic rotation, and native subscriber ownership isolation on shared NAS equipment.
 
-This change is not yet approved for central production distribution.
+Release gate: publish centrally only after the controlled deployment, selected-provider fixtures and final GitHub regression workflows pass. See the Portuguese release report for the actual evidence, file list and remaining native-accounting limitations.
 
 ## Evidence and limits
 
