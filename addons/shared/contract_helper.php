@@ -278,6 +278,16 @@ if (!function_exists('mka_contract_render_inline')) {
         $pdf_url = isset($status_info['pdf_url']) ? trim((string) $status_info['pdf_url']) : '';
         $content = '<i class="fa fa-file-text-o" aria-hidden="true"></i><span>' . mka_contract_escape($label) . '</span>';
 
+        if ($uuid !== '' && $pdf_url !== '' && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $uuid)) {
+            static $viewerAssets = false;
+            $assets = '';
+            if (!$viewerAssets) {
+                $viewerAssets = true;
+                $assets = '<link rel="stylesheet" href="/admin/addons/shared/contract_document_modal.css?v=20261217-1"><script src="/admin/addons/shared/contract_document_modal.js?v=20261217-1" defer></script>';
+            }
+            return $assets . '<a class="contract-inline-badge ' . mka_contract_escape($status_class) . '" href="/admin/addons/contratos/visualizar.php?uuid=' . rawurlencode($uuid) . '" data-contract-preview title="Visualizar contrato cadastrado">' . $content . '</a>';
+        }
+
         if ($uuid !== '') {
             return '<a class="contract-inline-badge ' . mka_contract_escape($status_class) . '" href="' . mka_contract_escape(mka_contract_control_url($uuid)) . '" title="Abrir controle do contrato desta instalação">' . $content . '</a>';
         }
