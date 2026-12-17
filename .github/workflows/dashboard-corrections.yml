@@ -52,6 +52,7 @@ jobs:
           python scripts/test-installation-delete-guard.py
           python scripts/test-json-migration.py
           python scripts/test-admin-session-http.py
+          python scripts/test-admin-session-relogin.py
           python scripts/test-admin-session-migration.py
           python scripts/test-admin-session-policy.py
           python scripts/test-native-notification-recovery.py

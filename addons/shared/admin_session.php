@@ -57,6 +57,17 @@ function mka_admin_session_diagnostic($reason,$status) {
 }
 function mka_admin_session_response($reason) {
  $login='/admin/login'.(is_file(dirname(__DIR__,2).'/login.hhvm')?'.hhvm':'.php');
+ // A native login can redirect an expired but still flagged session back home.
+ // Let the native logout clear/audit only this browser's expired session first.
+ $expired=isset($_SESSION['MKA_LLogout'])&&is_numeric($_SESSION['MKA_LLogout'])&&time()>(int)$_SESSION['MKA_LLogout'];
+ $flag=!empty($_SESSION['MKA_Logado'])||!empty($_SESSION['mka_logado']);
+ $expected=mka_admin_session_expected_cookie();
+ $own=session_status()===PHP_SESSION_ACTIVE&&($expected===null||session_name()===$expected);
+ if($expired&&$flag&&$own){
+  foreach(array('hhvm','php') as $extension){
+   if(is_file(dirname(__DIR__,2).'/logout.'.$extension)){$login='/admin/logout.'.$extension;break;}
+  }
+ }
  $api=mka_admin_session_is_api();mka_admin_session_diagnostic($reason,$api?401:302);
  if(session_status()===PHP_SESSION_ACTIVE)session_abort();
  header('Cache-Control: no-store, private');
