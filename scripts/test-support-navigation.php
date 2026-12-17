@@ -7,6 +7,7 @@ class NavDb{public $allowed;function __construct($allowed){$this->allowed=$allow
 foreach(array(false,true)as$allowed){
  ob_start();mka_support_navigation(new NavDb($allowed?array('perm_relFat'):array()),null,'fixture','home');$html=ob_get_clean();
  if((strpos($html,'href="/admin/addons/rel_clientes/"')!==false)!==$allowed)throw new RuntimeException('Activation shortcut permission');
+ if(strpos($html,'href="/admin/addons/contratos/index.php"')===false)throw new RuntimeException('Canonical contract shortcut missing');
  if(strpos($html,'cli_conn_alerta.php')!==false)throw new RuntimeException('Old alerts shortcut retained');
  if($allowed&&strpos($html,'Ativações')===false)throw new RuntimeException('Activation label missing');
 }

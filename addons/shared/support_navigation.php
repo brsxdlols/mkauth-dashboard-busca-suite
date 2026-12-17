@@ -11,7 +11,7 @@ function mka_support_navigation($db,$manifest,$operator,$active) {
     if(mka_installation_permission($db,$operator,'perm_relFat'))array_splice($items,1,0,array(array('activations','/admin/addons/rel_clientes/','bi-arrow-left-right','Ativações')));
     if(mka_installation_permission($db,$operator,'perm_instalacao'))$items[]=array('installations','instalacoes.php','bi-tools','Instalações');
     $items[]=array('score','score.php','bi-bar-chart-fill','Score');
-    $items[]=array('contracts','relcontratos.php','bi-file-earmark-text-fill','Contratos');
+    $items[]=array('contracts','/admin/addons/contratos/index.php','bi-file-earmark-text-fill','Contratos');
     if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('billing','/admin/addons/graf_faturamento/','bi-cash-stack','Faturamento');
     if(mka_installation_permission($db,$operator,'perm_relFat')&&mka_installation_permission($db,$operator,'perm_clifin'))$items[]=array('client-bills','/admin/addons/graf_faturamento/clientes.php','bi-receipt','Boletos de Clientes');
     if(mka_installation_permission($db,$operator,'perm_relFat'))$items[]=array('cash','/admin/addons/rel_caixa/','bi-cash','Caixa');

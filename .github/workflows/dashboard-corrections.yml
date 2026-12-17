@@ -75,6 +75,7 @@ jobs:
           php scripts/test-client-event-sections.php addons/rel_clientes/report_model.php
           php scripts/test-movement-export.php addons/rel_clientes/movement_export.php
           php scripts/test-support-navigation.php addons/shared/support_navigation.php
+          php scripts/test-contract-navigation.php
           php scripts/test-search-disabled-card.php addons/shared/layout_mode.php
           python scripts/test-report-menus.py
           php scripts/test-client-finance.php

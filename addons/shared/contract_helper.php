@@ -1,8 +1,16 @@
 <?php
 require_once __DIR__ . '/contract_attachment.php';
+require_once __DIR__ . '/contract_navigation.php';
 
 function mka_contract_has_document($db, $uuid) {
+    if(is_file(dirname(__DIR__).'/contratos/functions/contract_catalog.php'))return mka_contract_get_latest($db,$uuid,'')!==null;
     return mka_attachment_latest($db, $uuid) !== null || mka_contract_get_native_signed($uuid) !== null;
+}
+
+function mka_contract_from_catalog_item($item) {
+    if(empty($item['caminho_arquivo']))return null;
+    $date=function($value){if(!$value||$value==='--')return ''; $parsed=DateTime::createFromFormat('!d/m/Y',$value);return $parsed?$parsed->format('Y-m-d'):'';};
+    return array('start_date'=>$date($item['data_criacao_formatada']??''),'end_date'=>$date($item['data_expiracao_formatada']??''),'duration_months'=>0,'native_signed'=>1,'manual_attachment'=>!empty($item['anexado']),'pdf_url'=>$item['caminho_arquivo']);
 }
 
 if (!function_exists('mka_contract_escape')) {
@@ -55,6 +63,20 @@ if (!function_exists('mka_contract_allowed_durations')) {
 if (!function_exists('mka_contract_get_latest')) {
     function mka_contract_get_latest($db, $uuid_cliente, $login_cliente)
     {
+        $canonical=dirname(__DIR__).'/contratos/functions/contract_catalog.php';
+        if(is_file($canonical)){
+            static $catalogues=array();$key=spl_object_hash($db);
+            try{
+                require_once $canonical;
+                $storageConfig=dirname(__DIR__).'/contratos/config.php';if(is_file($storageConfig))require_once $storageConfig;
+                $storage=defined('CONTRATOS_DIR')?CONTRATOS_DIR:'/opt/mk-auth/admin/arquivos';
+                if(!isset($catalogues[$key])){
+                    $catalogues[$key]=array();
+                    foreach(contratos_catalog_load($db,$storage,null)as$item)$catalogues[$key][$item['uuid_cliente']]=$item;
+                }
+                return isset($catalogues[$key][$uuid_cliente])?mka_contract_from_catalog_item($catalogues[$key][$uuid_cliente]):null;
+            }catch(Throwable $error){unset($catalogues[$key]);error_log('[suite] contract catalogue unavailable: '.get_class($error));return array('read_unavailable'=>true);}
+        }
         mka_contract_ensure_schema($db);
 
         $uuid = mysqli_real_escape_string($db, (string) $uuid_cliente);
@@ -64,7 +86,7 @@ if (!function_exists('mka_contract_get_latest')) {
         if ($uuid !== '') {
             $where[] = "uuid_cliente = '{$uuid}'";
         }
-        if ($login !== '') {
+        if ($uuid === '' && $login !== '') {
             $where[] = "login = '{$login}'";
         }
         if (empty($where)) {
@@ -159,6 +181,7 @@ if (!function_exists('mka_contract_build_status')) {
     function mka_contract_build_status($contract_row, $today = null)
     {
         $today = $today ?: date('Y-m-d');
+        if(!empty($contract_row['read_unavailable']))return array('status'=>'unknown','label'=>'Consulta do contrato indisponível','days'=>null,'class'=>'contract-missing','icon'=>'fa-solid fa-circle-info');
 
         if ($contract_row && (!empty($contract_row['native_signed']) || !empty($contract_row['manual_attachment'])) && empty($contract_row['end_date'])) {
             return array(
@@ -231,7 +254,7 @@ if (!function_exists('mka_contract_build_status')) {
 }
 
 if (!function_exists('mka_contract_render_inline')) {
-    function mka_contract_render_inline($status_info)
+    function mka_contract_render_inline($status_info, $uuid = '')
     {
         $label = isset($status_info['label']) ? $status_info['label'] : 'Sem contrato';
         $days = isset($status_info['days']) ? $status_info['days'] : null;
@@ -254,6 +277,10 @@ if (!function_exists('mka_contract_render_inline')) {
         $status_class = isset($status_info['class']) ? $status_info['class'] : 'contract-missing';
         $pdf_url = isset($status_info['pdf_url']) ? trim((string) $status_info['pdf_url']) : '';
         $content = '<i class="fa fa-file-text-o" aria-hidden="true"></i><span>' . mka_contract_escape($label) . '</span>';
+
+        if ($uuid !== '') {
+            return '<a class="contract-inline-badge ' . mka_contract_escape($status_class) . '" href="' . mka_contract_escape(mka_contract_control_url($uuid)) . '" title="Abrir controle do contrato desta instalação">' . $content . '</a>';
+        }
 
         if ($pdf_url !== '') {
             return '<a class="contract-inline-badge ' . mka_contract_escape($status_class)

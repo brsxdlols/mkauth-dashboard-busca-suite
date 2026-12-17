@@ -1364,7 +1364,7 @@ while ($row = mysqli_fetch_assoc($qTitulos)) {
             $contract_row = mka_contract_get_native_signed($uuid_cliente);
         }
         $contract_status = mka_contract_build_status($contract_row);
-        $contract_inline = mka_contract_render_inline($contract_status);
+        $contract_inline = mka_contract_render_inline($contract_status, $uuid_cliente);
 
         $caixa_herm = $row['caixa_herm'];
         $porta_splitter = $row['porta_splitter'];

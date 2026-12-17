@@ -3,6 +3,8 @@ ob_start(); require __DIR__ . '/config.php'; ob_end_clean();
 require_once __DIR__ . '/../shared/client_action_access.php';
 require_once __DIR__ . '/../shared/contract_attachment.php';
 $uuid = isset($_GET['uuid']) ? trim((string) $_GET['uuid']) : '';
+if(!isset($_GET['view'])){require_once __DIR__.'/../shared/contract_navigation.php';header('Location: '.mka_contract_control_url($uuid,true),true,(($_SERVER['REQUEST_METHOD']??'GET')==='POST'?303:302));exit;}
+
 $client = mka_action_client($link, $uuid, !empty($acesso_permitido));
 mka_attachment_schema($link);
 if (!isset($_GET['view'])) {
