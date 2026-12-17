@@ -9,9 +9,12 @@ function mka_ramal_password_placeholder($row,$id){
 }
 function mka_ramal_password_preserve_post($db){
  if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||($_GET['acao']??'')!=='alt.ramal')return;
- $password=$_POST['senha']??null;if(!is_string($password)||strpos($password,'__MKA_KEEP_')!==0)return;
+ $password=$_POST['senha']??null;$isMask=$password==='********';if(!is_string($password)||(!$isMask&&strpos($password,'__MKA_KEEP_')!==0))return;
  $id=(string)($_POST['uuid']??($_POST['idramal']??''));$keep=$_SESSION['suite_ramal_password_keep'][$id][$password]??null;
- if(!mka_ramal_uuid($id)||!is_array($keep)||($keep['expires']??0)<time()||($keep['actor']??'')!==(string)($_SESSION['MKA_Usuario']??'')||!hash_equals($keep['token'],$password))throw new RuntimeException('Atualize o cadastro antes de gravar. A senha existente foi preservada.');
+ // Native submit()/serialization can bypass the browser submit listener. The
+ // displayed mask is never a replacement credential; require an active form token.
+ if($isMask){foreach(($_SESSION['suite_ramal_password_keep'][$id]??array())as$candidate){if(is_array($candidate)&&($candidate['expires']??0)>=time()&&($candidate['actor']??'')===(string)($_SESSION['MKA_Usuario']??'')){$keep=$candidate;break;}}}
+ if(!mka_ramal_uuid($id)||!is_array($keep)||($keep['expires']??0)<time()||($keep['actor']??'')!==(string)($_SESSION['MKA_Usuario']??'')||(!$isMask&&!hash_equals($keep['token'],$password)))throw new RuntimeException('Atualize o cadastro antes de gravar. A senha existente foi preservada.');
  $query=$db->prepare('SELECT senha,nasname FROM nas WHERE uuid_nas=? LIMIT 1');$query->bind_param('s',$id);$query->execute();$row=$query->get_result()->fetch_assoc();$query->close();
  if(!$row)throw new RuntimeException('Ramal nao encontrado; alteracao cancelada.');
  if(isset($row['nasname'],$_POST['ramal'])&&(string)$row['nasname']!==(string)$_POST['ramal'])throw new RuntimeException('Identificacao do ramal divergente; alteracao cancelada.');

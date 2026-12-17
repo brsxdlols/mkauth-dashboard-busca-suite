@@ -14,6 +14,15 @@ $_SESSION=array('MKA_Usuario'=>'operator');$token=mka_ramal_password_placeholder
 $_POST['senha']='new-password';$count=$db->secretReads;mka_ramal_password_preserve_post($db);check($_POST['senha']==='new-password'&&$db->secretReads===$count,'New typed password changed');
 $_POST['senha']=$token;$_SESSION['MKA_Usuario']='different';refuses(function()use($db){mka_ramal_password_preserve_post($db);});
 $_SESSION['MKA_Usuario']='operator';$_POST=array('idramal'=>$id,'senha'=>$token,'ramal'=>'192.0.2.10');mka_ramal_password_preserve_post($db);check($_POST['senha']==='fixture-api-secret','Legacy idramal failed');$_POST['senha']=$token;$_POST['ramal']='192.0.2.11';refuses(function()use($db){mka_ramal_password_preserve_post($db);});
+// A visual mask must never become the saved credential, even via native submit().
+$_SESSION['MKA_Usuario']='operator';$_POST=array('uuid'=>$id,'senha'=>'********','ramal'=>'192.0.2.10');
+mka_ramal_password_preserve_post($db);check($_POST['senha']==='fixture-api-secret','Display mask replaced saved password');
+$_POST['senha']='********';$_SESSION['MKA_Usuario']='different';$count=$db->secretReads;refuses(function()use($db){mka_ramal_password_preserve_post($db);});check($db->secretReads===$count,'Foreign actor mask read secret');
+$_SESSION['MKA_Usuario']='operator';$_SESSION['suite_ramal_password_keep'][$id][$token]['expires']=time()-1;
+refuses(function()use($db){mka_ramal_password_preserve_post($db);});
+$_SESSION['suite_ramal_password_keep'][$id][$token]['expires']=time()+60;$_POST['ramal']='192.0.2.11';refuses(function()use($db){mka_ramal_password_preserve_post($db);});
+$_POST=array('uuid'=>'01234567-1234-1234-1234-0123456789ac','senha'=>'********');refuses(function()use($db){mka_ramal_password_preserve_post($db);});
+$_SESSION['suite_ramal_password_keep']=array();$_POST=array('uuid'=>$id,'senha'=>'********');$count=$db->secretReads;refuses(function()use($db){mka_ramal_password_preserve_post($db);});check($db->secretReads===$count,'Unbound mask read secret');
 $directory=sys_get_temp_dir().'/ramal-rate-fixture-'.bin2hex(random_bytes(5));mkdir($directory);
 try{for($i=0;$i<5;$i++)mka_ramal_rate_end(mka_ramal_rate_begin($directory,'operator'),false);refuses(function()use($directory){mka_ramal_rate_begin($directory,'operator');});}finally{foreach(glob($directory.'/*')as$file)unlink($file);rmdir($directory);}
 check(strpos(mka_ramal_password_patch("include('sessao_admin.hhvm');echo \$row['senha'];",'form'),'mka_ramal_password_placeholder')!==false,'Native form not masked');refuses(function(){mka_ramal_password_patch('unknown form','form');});

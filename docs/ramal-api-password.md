@@ -9,3 +9,11 @@ A instalacao reconhece os controladores nativos, preserva originais com hash e r
 O instalador nao muda senhas de ramais. Estruturas desconhecidas sao preservadas com aviso de incompatibilidade; nenhuma protecao e anunciada como concluida nesse caso. Modelos, PDFs e assinatura digital sao independentes dessa integracao.
 
 Testes: `php scripts/test-ramal-api-password.php addons/shared`, `node scripts/test-ramal-api-password-browser.cjs` e `node scripts/test-ramal-sync-help.cjs`. Usam dados ficticios e nao alteram nenhum ramal de producao.
+
+## Correcao da mascara gravada como senha — 2026-12-17
+
+A mascara visual `********` e reservada. Se o submit nativo ou a serializacao ignorar o listener JavaScript, o backend preserva a senha atual somente com um marcador de formulario valido, nao expirado e pertencente ao mesmo operador e ramal. Sem esse contexto, a gravacao e recusada. Uma senha nova diferente da mascara continua sendo uma alteracao explicita.
+
+Essa protecao nao recupera automaticamente senhas anteriormente substituidas pela mascara. Na LALMEIDA, o cadastro afetado foi restaurado a partir de um backup, depois de validar a credencial na API do mesmo concentrador; isso foi uma manutencao pontual, com backup previo, e nao faz parte do instalador.
+
+Os testes cobrem mascara no submit direto, ausencia de marcador, outro operador, marcador expirado, outro ramal, preservacao do valor salvo e alteracao explicita. Executados em PHP 7.1.1 e PHP 8.0.30 com credenciais ficticias; a credencial de producao nao e impressa nos logs.
