@@ -93,9 +93,11 @@ function mka_client_invoice_pdf($db,$uuid,$scope,$id,$directory=null) {
     $binding=null;
     foreach(array(
         array('FMTMAMMMMKTKAMMMTAUKHAMKUMHMTMTKH','MKAKUKTAMKTAUKTAUKTAKAHAUMAAUMAKUMT','MKAMMAUATAKMHMHMMMTAKMMAHAUKMKHKAAU','MKAMAATAHATMUMHKUAKATMKMHKUKAMUKAKA'),
-        array('FKUMMAKMAAHKUKHMTAMKTMUAKKTAUAKAH','MKAAKKMMHMAMUMUMKATMMMTAMKHAHKTKHAT','MKAKTMTKMKTAMAMAKATAKKAAUMMMHAHMHAU','MKAMHMMMTMHMHAKMHAMKUMMAHKMKMKTMKKA')
+        array('FKUMMAKMAAHKUKHMTAMKTMUAKKTAUAKAH','MKAAKKMMHMAMUMUMKATMMMTAMKHAHKTKHAT','MKAKTMTKMKTAMAMAKATAKKAAUMMMHAHMHAU','MKAMHMMMTMHMHAKMHAMKUMMAHKMKMKTMKKA'),
+        array('FKHAHAKAKKAMTKHMHKTKTMUMTAUAUAMMU','MKAMMKUMTKMMKMUMAKUMMAHMHMHMKAMMAMA','MKAAKAMATMHAMKUKAKTAUKTMAMHAHMKMHKU','MKAAKMUMAAKMKMAKTKTMAMMMMKMMMKUAKMT')
     ) as $candidate){if(method_exists('MKAC_PDF',$candidate[0])){$binding=$candidate;break;}}
-    if(!$directory||!is_writable($directory)||$binding===null)throw new DomainException('Gerador nativo de PDF indisponível ou diretório de PDF sem permissão de escrita.');
+    if(!$directory||!is_writable($directory))throw new DomainException('Diretório nativo de PDF indisponível ou sem permissão de escrita.');
+    if($binding===null)throw new DomainException('Gerador nativo de PDF não reconhecido nesta versão do MK-AUTH.');
     $file=$directory.'/'.$row['uuid_lanc'].'.pdf';$lockPath=$file.'.suite.lock';
     if(is_link($file)||is_link($lockPath))throw new RuntimeException('Unsafe PDF path');
     $lock=fopen($lockPath,'c');if(!$lock)throw new RuntimeException('PDF lock unavailable');

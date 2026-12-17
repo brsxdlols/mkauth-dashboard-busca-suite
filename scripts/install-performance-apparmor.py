@@ -11,6 +11,8 @@ owner /var/lib/mkauth-suite-performance/*.runs rwk,
 /opt/mk-auth/dados/suite-time-monitor/ rw,
 /opt/mk-auth/dados/suite-time-monitor/status.json r,
 /opt/mk-auth/dados/suite-time-monitor/queue.lock rwk,
+# Native boleto PDF generation: locks owned by the PHP worker only.
+owner /opt/mk-auth/print_pdf/boletos/**.suite.lock rwk,
 owner /opt/mk-auth/dados/suite-time-monitor/.request-*.tmp rw,
 owner /opt/mk-auth/dados/suite-time-monitor/request.json rw,
 """
