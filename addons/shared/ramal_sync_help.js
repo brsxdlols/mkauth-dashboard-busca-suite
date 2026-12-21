@@ -2,6 +2,7 @@
  'use strict';
  if(window.mkaRamalSyncHelp)return;
  function escape(value){return String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
+ function reasonText(value){return String(value==null?'':value).replace(/at\u00c3\u00a9/g,'até').replace(/indispon\u00c3\u00advel/g,'indisponível').replace(/Usu\u00c3\u00a1rio/g,'Usuário').replace(/inv\u00c3\u00a1lidos/g,'inválidos');}
  function kind(reason){var text=String(reason||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(/senha|usuario|password|username|auth|autentic|login|invalid credentials/.test(text))return 'credentials';if(/8728|porta/.test(text))return 'port';if(/ping|rota|vpn|timeout|tempo.*esgot/.test(text))return 'route';return 'general';}
  var guides={
   credentials:{title:'Como corrigir usuário ou senha da API',tip:'Confira a conta de acesso à API no cadastro do ramal e em System → Users do MikroTik. Clique para ver o passo a passo.',steps:[
@@ -31,7 +32,7 @@
   ]}
  };
  function reasonHtml(router){
-  router=router||{};var reason=router.reason||(router.ok?'Acesso à API validado':'Diagnóstico não informado');
+  router=router||{};var reason=reasonText(router.reason||(router.ok?'Acesso à API validado':'Diagnóstico não informado'));
   if(router.ok===true)return escape(reason);
   var type=kind(reason),guide=guides[type];
   return '<button type="button" class="mka-ramal-help-trigger" data-mka-ramal-help="'+type+'" data-ramal-name="'+escape(router.name||router.router||'Ramal')+'" data-ramal-ip="'+escape(router.router||'')+'" title="'+escape(guide.tip)+'" aria-label="'+escape(reason+'. Como resolver')+'">'+escape(reason)+' <span class="mka-ramal-help-label">— Como resolver</span></button>';
@@ -53,6 +54,5 @@
  }
  var style=document.createElement('link');style.rel='stylesheet';style.href='/admin/addons/shared/ramal_sync_help.css?v=20261127-1';document.head.append(style);
  document.addEventListener('click',function(event){if(!event.target||typeof event.target.closest!=='function')return;var trigger=event.target.closest('[data-mka-ramal-help]');if(trigger){event.preventDefault();open(trigger);}});
- window.mkaRamalSyncHelp={reasonHtml:reasonHtml,kind:kind};
+ window.mkaRamalSyncHelp={reasonHtml:reasonHtml,kind:kind,reasonText:reasonText};
 }());
-

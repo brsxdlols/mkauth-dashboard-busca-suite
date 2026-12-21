@@ -1,3 +1,10 @@
+## Correção dos indicadores e alertas com AppArmor
+
+- Instalação e atualização autorizam as travas privadas da Suite nos perfis PHP e Apache administrativo, evitando contadores e resumo financeiro indisponíveis.
+- Corrige acentos em diagnósticos antigos e novos de ramais.
+- Mantém a política ativa, valida antes de recarregar e inclui backup e rollback.
+- Validado na SN Telecom e com testes de regressão.
+
 # Dashboard: logs e notificações
 
 - Log RADIUS em modal, com filtros, busca por nome/login nos eventos carregados e seleção de linhas; SQL desmarcado inicialmente.

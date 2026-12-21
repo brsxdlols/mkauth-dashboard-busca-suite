@@ -3,6 +3,8 @@
 from pathlib import Path
 import argparse, shutil, subprocess, re, json, shlex
 
+LOCK_RULES = '# Private Suite admission and indicator-cache files; worker-owned, no execution.\nowner /tmp/mka-suite-auto-*/ rw,\nowner /tmp/mka-suite-auto-*/*.lock rwk,\nowner /tmp/mka-suite-cache-*/ rw,\nowner /tmp/mka-suite-cache-*/*.json rw,\nowner /tmp/mka-suite-cache-*/*.json.lock rwk,\nowner /tmp/mka-suite-cache-*/.cache-* rw,\n'
+
 RULES = """# MK-AUTH suite: private diagnostic files only; no execution permission.
 /var/lib/mkauth-suite-performance/ rw,
 owner /var/lib/mkauth-suite-performance/*.json rwk,
@@ -16,6 +18,7 @@ owner /opt/mk-auth/print_pdf/boletos/**.suite.lock rwk,
 owner /opt/mk-auth/dados/suite-time-monitor/.request-*.tmp rw,
 owner /opt/mk-auth/dados/suite-time-monitor/request.json rw,
 """
+RULES += LOCK_RULES
 INCLUDE = "  #include if exists <local/mkauth-suite-performance>"
 
 def diagnostic_pools(apache):
@@ -39,6 +42,50 @@ def patched_profile(source):
     if not end:
         raise ValueError("Fim do perfil AppArmor nao reconhecido.")
     return source[:end.start()] + "\n" + INCLUDE + source[end.start():]
+
+def install_apache_indicator_locks(root, backup, loader):
+    profile = root / 'apache2.d/admin'
+    parent = root / 'usr.sbin.apache2'
+    if not profile.is_file() or not parent.is_file():
+        return False
+    source = profile.read_text()
+    if not re.match(r'^\s*\^admin\s*\{', source) or not re.search(r'\n}\s*$', source):
+        raise ValueError('Subperfil Apache administrativo nao reconhecido.')
+    if '#include <apache2.d>' not in parent.read_text():
+        raise ValueError('Inclusao dos subperfis Apache nao reconhecida.')
+    include = '  #include if exists <local/mkauth-suite-indicator-locks>'
+    candidate = source if include in source else re.sub(r'\n}(\s*)$', '\n'+include+'\n}'+r'\1', source)
+    local = root / 'local/mkauth-suite-indicator-locks'
+    previous = local.read_bytes() if local.exists() else None
+    backup.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(profile, backup / 'apache-admin-before')
+    if previous is not None:
+        (backup / 'apache-indicator-locks-before').write_bytes(previous)
+    local.parent.mkdir(exist_ok=True)
+    try:
+        local.write_text(LOCK_RULES)
+        local.chmod(0o644)
+        profile.write_text(candidate)
+        for options in (['-Q', '-T'], ['-r', '-T']):
+            result = subprocess.run([loader]+options+[str(parent)], capture_output=True, text=True)
+            if result.returncode:
+                (backup / 'apache-indicator-locks-error.log').write_text(result.stdout+result.stderr)
+                raise RuntimeError('AppArmor Apache recusou a regra; alteracao revertida.')
+    except Exception:
+        profile.write_text(source)
+        if previous is None:
+            if local.exists(): local.unlink()
+        else:
+            local.write_bytes(previous)
+        subprocess.run([loader, '-r', '-T', str(parent)], capture_output=True)
+        raise
+    commands = ['#!/bin/sh', 'set -eu', 'cp -p '+shlex.quote(str(backup/'apache-admin-before'))+' '+shlex.quote(str(profile))]
+    commands.append(('rm -f '+shlex.quote(str(local))) if previous is None else ('cp -p '+shlex.quote(str(backup/'apache-indicator-locks-before'))+' '+shlex.quote(str(local))))
+    commands.append(shlex.quote(loader)+' -r -T '+shlex.quote(str(parent)))
+    rollback=backup/'rollback-apache-indicator-locks.sh'
+    rollback.write_text('\n'.join(commands)+'\n');rollback.chmod(0o700)
+    print('[apparmor] Travas dos indicadores autorizadas no Apache administrativo.')
+    return True
 
 def archived_parser_package(apt, package, os_release=Path('/etc/os-release'), keyring=Path('/usr/share/keyrings/debian-archive-keyring.gpg')):
     # MK-AUTH 25.x may still use Debian 10 after the public Buster mirror retired.
@@ -121,13 +168,17 @@ def main():
     backup = Path(args.backup)
     root = Path("/etc/apparmor.d")
     enabled = Path("/sys/module/apparmor/parameters/enabled")
-    if not (root / "sistema.php-admin").is_file() or not enabled.is_file() or enabled.read_text().strip() != "Y":
+    if not enabled.is_file() or enabled.read_text().strip() != "Y":
         print("[apparmor] AppArmor PHP administrativo inativo ou ausente; nenhuma alteracao.")
         return
     backup.mkdir(parents=True, exist_ok=True)
     backup.chmod(0o700)
     ensure_securityfs(backup)
     loader = find_parser(backup)
+    install_apache_indicator_locks(root, backup, loader)
+    if not (root / "sistema.php-admin").is_file():
+        print('[apparmor] Perfil PHP separado ausente; verificacao Apache concluida.')
+        return
     apache = Path("/etc/apache2/conf-enabled/admin.conf")
     pools = diagnostic_pools(apache.read_text() if apache.is_file() else "")
     originals = {}

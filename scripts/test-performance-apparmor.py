@@ -78,6 +78,44 @@ class PerformancePolicyTests(unittest.TestCase):
         self.assertNotIn("local/mkauth-suite-php-admin", patched)
         self.assertEqual(patched.count("local/mkauth-suite-performance"), 1)
 
+class ApacheIndicatorTests(unittest.TestCase):
+    def fixture(self, directory):
+        root=Path(directory)/'apparmor';(root/'apache2.d').mkdir(parents=True)
+        (root/'usr.sbin.apache2').write_text('profile apache2 {\n#include <apache2.d>\n}\n')
+        profile=root/'apache2.d/admin';profile.write_text('^admin {\n /tmp/** rw,\n audit deny network inet,\n}\n')
+        return root,profile,Path(directory)/'backup'
+
+    def test_apache_only_install_and_repeat_preserve_native_rules(self):
+        with tempfile.TemporaryDirectory() as d:
+            root,profile,backup=self.fixture(d);original=profile.read_text()
+            with patch.object(module.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout='',stderr='')) as run:
+                self.assertTrue(module.install_apache_indicator_locks(root,backup,'parser'))
+                first=profile.read_text()
+                self.assertTrue(module.install_apache_indicator_locks(root,backup,'parser'))
+                self.assertEqual(profile.read_text(),first)
+                self.assertIn('audit deny network inet,',first)
+                self.assertIn('owner /tmp/mka-suite-auto-*/*.lock rwk,',module.LOCK_RULES)
+                self.assertIn('owner /tmp/mka-suite-cache-*/*.json.lock rwk,',module.LOCK_RULES)
+                self.assertNotIn('network',module.LOCK_RULES)
+                self.assertEqual(run.call_args_list[0].args[0],['parser','-Q','-T',str(root/'usr.sbin.apache2')])
+                self.assertTrue((backup/'rollback-apache-indicator-locks.sh').is_file())
+
+    def test_rejected_policy_restores_profile_and_previous_include(self):
+        with tempfile.TemporaryDirectory() as d:
+            root,profile,backup=self.fixture(d);original=profile.read_bytes()
+            (root/'local').mkdir();local=root/'local/mkauth-suite-indicator-locks';local.write_text('# previous\n')
+            with patch.object(module.subprocess,'run',return_value=SimpleNamespace(returncode=1,stdout='',stderr='denied')):
+                with self.assertRaises(RuntimeError):module.install_apache_indicator_locks(root,backup,'parser')
+            self.assertEqual(profile.read_bytes(),original)
+            self.assertEqual(local.read_text(),'# previous\n')
+
+    def test_unknown_apache_layout_is_not_changed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root,profile,backup=self.fixture(d);profile.write_text('^other {\n}\n')
+            with patch.object(module.subprocess,'run') as run:
+                with self.assertRaises(ValueError):module.install_apache_indicator_locks(root,backup,'parser')
+                run.assert_not_called()
+
 class SecurityFsTests(unittest.TestCase):
     def fixture(self, root):
         security=root/'security';security.mkdir()
