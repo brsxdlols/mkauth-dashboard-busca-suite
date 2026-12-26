@@ -1,3 +1,11 @@
+## Retenção técnica antes da instalação
+
+- Executa a manutenção controlada da Suite antes da checagem de espaço, dos backups e das instalações.
+- Remove rollbacks vencidos somente após validar conteúdo, retenção, arquivo estável e ausência de leitores/escritores; não cria uma cópia compactada desnecessária dos arquivos que já venceram.
+- Compacta com verificação de integridade os rollbacks que ainda estão dentro da retenção; preserva o dia ativo do produtor e no mínimo sete dias.
+- Respeita os limites de duração e volume por rodada, mantém três snapshots válidos e preserva arquivos desconhecidos, banco, backups nativos e Docker.
+- Mantém a manutenção diária e a checagem final; se não houver espaço suficiente após a manutenção, impede o início dos backups.
+
 ## Preparação do instalador e rotação do log PPP
 
 - Executa a rotação do log técnico do reconciliador antes da verificação de espaço e dos backups.

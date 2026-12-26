@@ -49,3 +49,7 @@ python3 scripts/install-cleanup.py /opt/mk-auth/admin BACKUP_DA_SUITE/cleanup --
 Isso restaura os arquivos/agendamento anteriores. **Não recupera arquivos ou containers já excluídos.**
 A cópia do índice não recupera arquivos `.maz` apagados; não a restaure sobre o banco em uso sem revisão.
 Testes usam diretórios e bancos temporários, incluindo falha da transação e reversão dos arquivos.
+
+## Preparação da instalação
+
+A etapa inicial roda a retenção técnica antes da checagem de espaço e dos snapshots. Arquivos de rollback vencidos e válidos são removidos sem exigir espaço para uma compactação temporária. Arquivos recentes são compactados e conferidos byte a byte, mantendo a recuperação. Os mesmos limites por rodada, travas, proteção do dia ativo e retenção mínima continuam válidos. Se o acúmulo exceder o limite da rodada, a manutenção diária dá continuidade; a checagem de espaço ainda pode impedir a instalação.

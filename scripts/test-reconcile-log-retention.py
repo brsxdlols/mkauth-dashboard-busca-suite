@@ -56,8 +56,8 @@ class RotationTests(unittest.TestCase):
 
     def test_rotation_precedes_space_check_and_snapshot(self):
         source=Path(__file__).parents[1].joinpath('install.sh').read_text(encoding='utf-8')
-        self.assertLess(source.index('scripts/install-radius-log-cleanup.sh'),source.index('--preflight'))
-        self.assertLess(source.index('--preflight'),source.index('mka_backup_copy()'))
+        self.assertLess(source.index('scripts/install-radius-log-cleanup.sh'),source.index('--prepare-install'))
+        self.assertLess(source.index('--prepare-install'),source.index('mka_backup_copy()'))
 
     def test_custom_rotation_hooks_are_not_copied_or_executed(self):
         self.install(existing=True,unsafe=True)

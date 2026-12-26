@@ -17,7 +17,7 @@ import stat
 import tempfile
 import time
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 MIB = 1024 * 1024
 DEFAULTS = dict(rollback_days=7, codex_snapshots=3, install_log_days=30,
                 max_seconds=300, max_bytes_per_run=4*1024*MIB,
@@ -257,22 +257,25 @@ def maintain_rollbacks(root, config, apply, prune, report, deadline):
         if info.st_mtime > time.time()-60: result['deferred'] += 1; continue
         result['candidates'] += 1; processed += info.st_size
         if not apply: continue
+        expired = prune and day < today-datetime.timedelta(days=config['rollback_days']) and info.st_mtime < cutoff
+        if expired:
+            # Expired recovery data needs schema/CRC validation, not a temporary
+            # compressed duplicate. This also works when free disk is very low.
+            if info.st_nlink != 1:
+                result['deferred'] += 1; continue
+            with exclusive(path) as archive:
+                if archive is None or (info.st_dev, info.st_ino) in opened_inodes():
+                    result['deferred'] += 1; continue
+                count = sum(1 for _ in rollback_records(path))
+                with exclusive(run_lock) as producer:
+                    if producer is None or is_active_rollback(path) or not unchanged(path, info) or (info.st_dev, info.st_ino) in opened_inodes():
+                        result['deferred'] += 1; continue
+                    path.unlink(); result['removed'] += 1; result['removed_bytes'] += info.st_size
+                    result['validated_records'] += count
+            continue
         if not match.group(3):
             compress_rollback(path, run_lock, result, config)
-            path = path.with_name(path.name+'.gz')
-            if not path.is_file() or path.with_name(path.name[:-3]).exists(): continue
-        if not prune or day >= today-datetime.timedelta(days=config['rollback_days']): continue
-        info = path.lstat()
-        if info.st_mtime >= cutoff or info.st_nlink != 1: continue
-        with exclusive(path) as archive:
-            if archive is None or (info.st_dev, info.st_ino) in opened_inodes():
-                result['deferred'] += 1; continue
-            # Every expired archive must still pass CRC/schema validation before removal.
-            sum(1 for _ in rollback_records(path))
-            with exclusive(run_lock) as producer:
-                if producer is None or is_active_rollback(path) or not unchanged(path, info) or (info.st_dev, info.st_ino) in opened_inodes():
-                    result['deferred'] += 1; continue
-                path.unlink(); result['removed'] += 1; result['removed_bytes'] += info.st_size
+
 
 
 def inventory(directory, deadline=None):
@@ -554,12 +557,27 @@ def preflight(path, needed=0, reserve=256*MIB):
     return dict(free=data.free, required=needed+reserve)
 
 
+def prepare_install(path, needed=0, root=Path('/')):
+    """Run bounded Suite-owned retention before installation snapshots.
+
+    Expired validated recovery archives follow the configured retention; current
+    recovery data is compacted with byte/schema validation and writer locks.
+    Unknown files, native backups, databases and Docker data remain untouched.
+    """
+    reserve = settings(root)['minimum_free_bytes']
+    maintenance = run(root, apply=True, prune=True)
+    result = preflight(path, needed, reserve)
+    result['preparation'] = {key: maintenance.get(key) for key in
+                             ('busy', 'rollbacks', 'snapshots', 'free_bytes_delta', 'errors')}
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', default='/'); parser.add_argument('--apply', action='store_true')
     parser.add_argument('--compress-only', action='store_true')
     parser.add_argument('--finalize-snapshot'); parser.add_argument('--read-rollback')
-    parser.add_argument('--preflight'); parser.add_argument('--needed-bytes', type=int, default=0)
+    parser.add_argument('--prepare-install'); parser.add_argument('--preflight'); parser.add_argument('--needed-bytes', type=int, default=0)
     parser.add_argument('--snapshot-copy'); parser.add_argument('--destination'); parser.add_argument('--snapshot-root')
     args = parser.parse_args(); root = Path(os.path.abspath(args.root))
     if args.snapshot_copy:
@@ -569,6 +587,8 @@ def main():
         path = Path(args.read_rollback)
         for item in rollback_records(path): print(json.dumps(item, ensure_ascii=True))
         return
+    if args.prepare_install:
+        print(json.dumps(prepare_install(args.prepare_install, args.needed_bytes, root))); return
     if args.preflight:
         print(json.dumps(preflight(args.preflight, args.needed_bytes))); return
     if args.finalize_snapshot:

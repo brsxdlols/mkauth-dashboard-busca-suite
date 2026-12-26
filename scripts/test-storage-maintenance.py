@@ -56,6 +56,23 @@ class Storage(unittest.TestCase):
     def test_expiry_and_recent_preserved(self):
         expired=self.log(9);recent=self.log(6);r=self.maintain(prune=True)
         self.assertEqual(r['removed'],1);self.assertFalse(Path(str(expired)+'.gz').exists());self.assertTrue(Path(str(recent)+'.gz').exists())
+    def test_expired_raw_can_be_removed_under_low_disk_without_compression(self):
+        p=self.log(9)
+        with patch.object(m.shutil,'disk_usage',return_value=shutil._ntuple_diskusage(100,99,1)),patch.object(m,'compress_rollback') as compress:
+            result=self.maintain(prune=True)
+            compress.assert_not_called()
+        self.assertFalse(p.exists());self.assertEqual(result['removed'],1)
+    def test_expired_corrupt_raw_is_preserved(self):
+        p=self.log(9,content='not JSON\n')
+        with self.assertRaises(Exception):self.maintain(prune=True)
+        self.assertTrue(p.exists())
+    def test_expired_open_file_is_preserved(self):
+        p=self.log(9)
+        process=subprocess.Popen([sys.executable,'-c','import sys,time;f=open(sys.argv[1]);print("ready",flush=True);time.sleep(10)',str(p)],stdout=subprocess.PIPE)
+        try:
+            process.stdout.readline();result=self.maintain(prune=True)
+            self.assertTrue(p.exists());self.assertGreater(result['deferred'],0)
+        finally:process.terminate();process.wait();process.stdout.close()
     def test_busy_producer(self):
         p=self.log()
         with (self.directory/'run.lock').open('r+') as lock:
@@ -114,6 +131,25 @@ class Storage(unittest.TestCase):
             self.assertTrue(any(row['bytes']==16 and row['path']=='<other deleted regular file>' for row in report['entries']))
             self.assertEqual(held.read(),b'fixture evidence')
             self.assertNotIn('private-session-name',json.dumps(report))
+    def test_install_runs_retention_even_without_disk_pressure(self):
+        usage=shutil._ntuple_diskusage(1000,100,900)
+        with patch.object(m.shutil,'disk_usage',return_value=usage),patch.object(m,'settings',return_value={'minimum_free_bytes':100}),patch.object(m,'run',return_value={'errors':[]}) as run:
+            result=m.prepare_install(self.root,50,self.root)
+            run.assert_called_once_with(self.root,apply=True,prune=True)
+            self.assertEqual(result['free'],900)
+    def test_install_compacts_and_prunes_before_space_check(self):
+        after=shutil._ntuple_diskusage(1000,500,500);order=[]
+        def maintain(*args,**kwargs):order.append('maintenance');return {'errors':[],'rollbacks':{'compressed':1}}
+        def usage(*args):order.append('space');return after
+        with patch.object(m.shutil,'disk_usage',side_effect=usage),patch.object(m,'settings',return_value={'minimum_free_bytes':100}),patch.object(m,'run',side_effect=maintain):
+            result=m.prepare_install(self.root,50,self.root)
+            self.assertEqual(order,['maintenance','space'])
+            self.assertEqual(result['free'],500)
+            self.assertEqual(result['preparation']['rollbacks']['compressed'],1)
+    def test_install_still_refuses_when_maintenance_cannot_free_space(self):
+        usage=shutil._ntuple_diskusage(1000,990,10)
+        with patch.object(m.shutil,'disk_usage',return_value=usage),patch.object(m,'settings',return_value={'minimum_free_bytes':100}),patch.object(m,'run',return_value={'errors':[]}):
+            with self.assertRaisesRegex(RuntimeError,'Insufficient disk space'):m.prepare_install(self.root,50,self.root)
     def test_preflight_failure(self):
         with patch.object(m.shutil,'disk_usage',return_value=shutil._ntuple_diskusage(100,99,1)):
             with self.assertRaises(RuntimeError):m.preflight(self.root,100)

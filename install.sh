@@ -15,8 +15,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Never truncate accounting history or remove provider backups to make room.
 bash "${SCRIPT_DIR}/scripts/install-radius-log-cleanup.sh"
 
-# Check free space before snapshots. Source backups remain complete logical copies.
-python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --preflight "${TARGET_ADMIN_DIR}" --needed-bytes "$(du -sk "${TARGET_ADMIN_DIR}" | awk '{printf "%.0f", $1 * 1024}')"
+# Apply bounded technical retention, then check free space before snapshots.
+# Source backups remain complete logical copies.
+python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --prepare-install "${TARGET_ADMIN_DIR}" --needed-bytes "$(du -sk "${TARGET_ADMIN_DIR}" | awk '{printf "%.0f", $1 * 1024}')"
 mka_backup_copy() {
   if [ "$BACKUP_ROOT" = /opt/mk-auth/backups/codex-install ]; then
     python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --snapshot-copy "$1" --destination "$2" --snapshot-root "$BACKUP_DIR"
