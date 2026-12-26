@@ -8,7 +8,7 @@ import unittest
 
 
 class RotationTests(unittest.TestCase):
-    def install(self, existing=False):
+    def install(self, existing=False, unsafe=False):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             for directory in ('etc/logrotate.d', 'etc/cron.d', 'opt/mk-auth/scripts', 'var/log', 'bin'):
@@ -16,10 +16,11 @@ class RotationTests(unittest.TestCase):
             policy = root/'etc/logrotate.d/existing'
             original = str(root)+'/var/log/mkauth_radius_ppp_reconcile.log { daily rotate 14 copytruncate }\n'
             if existing:
+                if unsafe: original=original.replace('copytruncate','copytruncate postrotate touch /tmp/not-allowed endscript')
                 policy.write_text(original, encoding='utf-8')
             helper = root/'opt/mk-auth/scripts/mkauth-radius-log-cleanup.sh'
             helper.write_text('#!/bin/sh\n: > /var/log/mkauth_radius_ppp_reconcile.log\n')
-            for filename, body in [('id', '#!/bin/sh\necho 0\n'), ('logrotate', '#!/bin/sh\nexit 0\n')]:
+            for filename, body in [('id', '#!/bin/sh\necho 0\n'), ('logrotate', '#!/bin/sh\ncase \"$*\" in *\"/etc/logrotate.conf\"*) echo duplicate >&2; exit 1;; esac\nexit 0\n')]:
                 path = root/'bin'/filename
                 path.write_text(body)
                 path.chmod(0o755)
@@ -30,6 +31,13 @@ class RotationTests(unittest.TestCase):
             installer = root/'installer.sh'
             installer.write_text(source, encoding='utf-8')
             env = dict(os.environ, PATH=str(root/'bin')+':'+os.environ['PATH'])
+            if unsafe:
+                result=subprocess.run(['sh',str(installer)],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+                self.assertNotEqual(result.returncode,0)
+                self.assertEqual(policy.read_text(),original)
+                self.assertIn(': >',helper.read_text())
+                self.assertFalse((root/'etc/cron.d/mkauth-radius-log-cleanup').exists())
+                return
             subprocess.run(['sh', str(installer)], env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self.assertNotIn(': >', helper.read_text())
             self.assertIn('logrotate', helper.read_text())
@@ -37,13 +45,22 @@ class RotationTests(unittest.TestCase):
             self.assertIn('7,17,27,37,47,57', cron)
             if existing:
                 self.assertEqual(policy.read_text(), original)
-                self.assertFalse((root/'etc/mkauth-suite-reconcile-logrotate.conf').exists())
-                self.assertIn('logrotate.conf', helper.read_text())
+                self.assertIn('rotate 14',(root/'etc/mkauth-suite-reconcile-logrotate.conf').read_text())
+                self.assertIn('mkauth-suite-reconcile-logrotate.conf', helper.read_text())
+                self.assertNotIn('/etc/logrotate.conf', helper.read_text())
             else:
                 self.assertIn('size 20M', (root/'etc/mkauth-suite-reconcile-logrotate.conf').read_text())
             before = helper.read_bytes()
             subprocess.run(['sh', str(installer)], env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self.assertEqual(before, helper.read_bytes())
+
+    def test_rotation_precedes_space_check_and_snapshot(self):
+        source=Path(__file__).parents[1].joinpath('install.sh').read_text(encoding='utf-8')
+        self.assertLess(source.index('scripts/install-radius-log-cleanup.sh'),source.index('--preflight'))
+        self.assertLess(source.index('--preflight'),source.index('mka_backup_copy()'))
+
+    def test_custom_rotation_hooks_are_not_copied_or_executed(self):
+        self.install(existing=True,unsafe=True)
 
     def test_fresh_and_repeat(self):
         self.install()

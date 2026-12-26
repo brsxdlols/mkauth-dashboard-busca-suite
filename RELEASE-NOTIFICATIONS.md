@@ -1,3 +1,10 @@
+## Preparação do instalador e rotação do log PPP
+
+- Executa a rotação do log técnico do reconciliador antes da verificação de espaço e dos backups.
+- Isola a política literal desse log, preservando sua retenção e usando o estado global quando já existe uma regra do provedor.
+- Entradas duplicadas de serviços externos no logrotate global não são executadas nem alteradas por essa etapa.
+- Políticas com scripts ou regras agrupadas não reconhecidas são recusadas com mensagem explícita; não há truncagem incondicional.
+
 ## Correção dos indicadores e alertas com AppArmor
 
 - Instalação e atualização autorizam as travas privadas da Suite nos perfis PHP e Apache administrativo, evitando contadores e resumo financeiro indisponíveis.

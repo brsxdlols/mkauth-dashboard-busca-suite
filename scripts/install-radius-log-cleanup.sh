@@ -14,13 +14,56 @@ if [ -f "$POLICY" ] && ! grep -q '^# mka-suite-reconcile-logrotate-v1$' "$POLICY
   exit 1
 fi
 if grep -rlF "$LOG_FILE" /etc/logrotate.d 2>/dev/null | grep -q .; then
-  echo '[aviso] Rotacao global existente preservada; limite personalizado nao alterado. Removida apenas a truncagem incondicional do helper.' >&2
-  logrotate -d /etc/logrotate.conf >/dev/null 2>&1
+  echo '[aviso] Rotacao global existente encontrada; somente o log do reconciliador sera processado, com a politica existente.' >&2
   EXISTING_GLOBAL=1
 fi
 mkdir -p /opt/mk-auth/scripts
-# A private policy avoids duplicate global logrotate includes.
-if [ "$EXISTING_GLOBAL" -eq 0 ]; then
+# Extract only the exact diagnostic-log stanza. Never execute unrelated global
+# rotations: third-party duplicate entries must not abort Suite installation.
+if [ "$EXISTING_GLOBAL" -eq 1 ]; then
+  python3 - "$LOG_FILE" "$POLICY" <<'PY_POLICY'
+from pathlib import Path
+import re, shlex, sys, os, tempfile
+log, destination = sys.argv[1:]
+found = []
+for path in sorted(Path('/etc/logrotate.d').iterdir()):
+    if not path.is_file() or path.is_symlink(): continue
+    source = path.read_text()
+    # A literal, single-log block only; do not borrow wildcard/multi-log rules.
+    pattern = r'(?m)^[ \t]*'+re.escape(log)+r'[ \t\r\n]*\{([^{}]*)\}'
+    for match in re.finditer(pattern, source):
+        if any(line.strip() and not line.lstrip().startswith('#') for line in source[:match.start()].splitlines()[-1:]):
+            raise SystemExit('Politica agrupada nao reconhecida; arquivo original preservado: '+str(path))
+        body = match.group(1)
+        tokens = shlex.split(body, comments=True)
+        flags = {'daily','weekly','monthly','yearly','hourly','missingok','notifempty','ifempty',
+                 'compress','nocompress','delaycompress','nodelaycompress','copytruncate',
+                 'nocopytruncate','dateext','nodateext','noolddir','nomail','nosharedscripts'}
+        values = {'size','minsize','maxsize','rotate','maxage','minage','start','dateformat'}
+        i = 0
+        while i < len(tokens):
+            token = tokens[i]; i += 1
+            if token in flags: continue
+            if token in values and i < len(tokens) and re.match(r'^[A-Za-z0-9%+_.:-]+$',tokens[i]):
+                i += 1; continue
+            raise SystemExit('Diretiva personalizada nao suportada na rotacao isolada: '+token+'; politica preservada.')
+        # copytruncate keeps the running producer's descriptor valid; do not infer
+        # reopen hooks or execute custom scripts outside this one diagnostic log.
+        if 'copytruncate' not in tokens or 'nocopytruncate' in tokens:
+            raise SystemExit('Politica sem copytruncate; revisao manual necessaria. Original preservado.')
+        found.append(log+' {\n'+body.strip()+'\n}\n')
+if len(found) != 1:
+    raise SystemExit('Esperada uma unica politica literal do reconciliador; encontradas '+str(len(found))+'. Originais preservados.')
+path = Path(destination)
+fd, temp = tempfile.mkstemp(prefix='.suite-logrotate-', dir=str(path.parent))
+try:
+    with os.fdopen(fd,'w') as stream:
+        stream.write('# mka-suite-reconcile-logrotate-v1\n'+found[0])
+    os.chmod(temp,0o600);os.replace(temp,str(path))
+finally:
+    if os.path.exists(temp): os.unlink(temp)
+PY_POLICY
+else
 cat > "$POLICY" <<'POLICY_EOF'
 # mka-suite-reconcile-logrotate-v1
 /var/log/mkauth_radius_ppp_reconcile.log {
@@ -32,14 +75,16 @@ cat > "$POLICY" <<'POLICY_EOF'
     copytruncate
 }
 POLICY_EOF
-chmod 0600 "$POLICY"
-logrotate -d "$POLICY" >/dev/null 2>&1
 fi
+chmod 0600 "$POLICY"
+# Show the actual parser error instead of silently stopping at preparation.
+logrotate -d "$POLICY" >/dev/null
 if [ "$EXISTING_GLOBAL" -eq 1 ]; then
 cat > "$HELPER" <<'HELPER_GLOBAL_EOF'
 #!/bin/sh
 set -eu
-exec /usr/sbin/logrotate /etc/logrotate.conf
+# Reuse the global state to avoid rotating the same log twice on the same day.
+exec /usr/sbin/logrotate /etc/mkauth-suite-reconcile-logrotate.conf
 HELPER_GLOBAL_EOF
 else
 cat > "$HELPER" <<'HELPER_EOF'

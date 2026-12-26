@@ -11,6 +11,10 @@ STAMP="$(date +%Y%m%d_%H%M%S)"
 BACKUP_DIR="${BACKUP_ROOT}/${STAMP}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Rotate the Suite diagnostic log before disk checks and source snapshots.
+# Never truncate accounting history or remove provider backups to make room.
+bash "${SCRIPT_DIR}/scripts/install-radius-log-cleanup.sh"
+
 # Check free space before snapshots. Source backups remain complete logical copies.
 python3 "${SCRIPT_DIR}/scripts/storage-maintenance.py" --preflight "${TARGET_ADMIN_DIR}" --needed-bytes "$(du -sk "${TARGET_ADMIN_DIR}" | awk '{printf "%.0f", $1 * 1024}')"
 mka_backup_copy() {
@@ -23,8 +27,6 @@ mka_backup_copy() {
 
 printf '[suite-progress] 0/20\n'
 
-# Install bounded rotation without discarding existing reconcile diagnostics.
-bash "${SCRIPT_DIR}/scripts/install-radius-log-cleanup.sh"
 
 lint_file() {
   local file="$1"
