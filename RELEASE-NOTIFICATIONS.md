@@ -1,3 +1,9 @@
+## Controle de Contratos homologado na Quality
+
+- A instalação e atualização da Suite usam o mesmo instalador oficial e a mesma referência estável do addon independente.
+- A referência estável foi promovida ao pacote 1.6.3, interface 2.6.5, consolidando confirmação de contato, atendimento assistido, selfie, responsividade e visualização/download/impressão.
+- O bootstrap e a referência estável são consultados sem cache antigo. Configuração local, modelos, PDFs, anexos e assinaturas existentes são preservados.
+
 ## Retenção técnica antes da instalação
 
 - Executa a manutenção controlada da Suite antes da checagem de espaço, dos backups e das instalações.

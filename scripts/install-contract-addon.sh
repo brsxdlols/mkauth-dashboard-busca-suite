@@ -5,10 +5,10 @@ BACKUP=${1:?Informe o diretorio de backup}
 mkdir -p "$BACKUP"
 chmod 0700 "$BACKUP"
 BOOTSTRAP="$BACKUP/github-install.sh"
-URL='https://raw.githubusercontent.com/brsxdlols/mkauth-addon-contratos/main/installers/github-install.sh'
+URL="https://raw.githubusercontent.com/brsxdlols/mkauth-addon-contratos/main/installers/github-install.sh?cache=$(date +%s)"
 echo '[contratos] Instalando/atualizando pelo instalador oficial; modelos e documentos existentes serao preservados.'
 if command -v curl >/dev/null 2>&1; then
- curl -fsSL --retry 3 --connect-timeout 15 "$URL" -o "$BOOTSTRAP"
+ curl -fsSL -H 'Cache-Control: no-cache' --retry 3 --connect-timeout 15 "$URL" -o "$BOOTSTRAP"
 else
  wget -qO "$BOOTSTRAP" "$URL"
 fi
