@@ -111,6 +111,26 @@ def publish_package(source, target):
                     os.unlink(temporary)
 
 
+def ensure_runtime_readable(root=Path('/usr/local/share/mkauth-pgcorte-dual'), gid=None):
+    """Expose only immutable runtime code to PHP; keep package backups private."""
+    import grp
+    if gid is None:
+        gid = grp.getgrnam('www-data').gr_gid
+    version = root / VERSION
+    paths = [root, version] + [version / name for name in (
+        'native_hook.php', 'native_admin.js', 'native_pppoe_help.js',
+        'instalar_pgcorte_dual.rsc', 'pgcorte_dual.rsc', 'ler_pgcorte_dual.rsc')]
+    for path in paths:
+        if path.is_symlink() or any(p.is_symlink() for p in path.parents):
+            raise RuntimeError('Runtime PGCORTE simbolico recusado.')
+        if not path.exists() or (path not in (root, version) and not path.is_file()):
+            raise RuntimeError('Runtime PGCORTE incompleto: ' + str(path))
+    for path in paths:
+        os.chown(str(path), 0, gid)
+        path.chmod(0o750 if path.is_dir() else 0o640)
+    return {'status': 'readable', 'group': gid, 'files': len(paths) - 2}
+
+
 def install(log_directory, patch_root=Path('/opt/mkauth-patches')):
     if os.geteuid() != 0:
         print('[erro] PGCORTE requer execucao como root; patch nao concluido.')
@@ -154,6 +174,8 @@ def install(log_directory, patch_root=Path('/opt/mkauth-patches')):
                     log.write('\n=== ' + label + ': ' + json.dumps(command) + ' ===\n')
                     log.flush()
                     result = subprocess.run(command, cwd=str(target), stdout=log, stderr=subprocess.STDOUT)
+                    if label == 'instalacao' and result.returncode in (0, 4):
+                        report['runtime_permissions'] = ensure_runtime_readable()
                     report['steps'].append({'component': label, 'code': result.returncode})
                     log.write('Codigo: ' + str(result.returncode) + '\n')
                 failed = [s for s in report['steps'] if s['code'] != 0]

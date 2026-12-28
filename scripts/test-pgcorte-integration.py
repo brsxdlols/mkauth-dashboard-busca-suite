@@ -21,6 +21,27 @@ spec.loader.exec_module(installer)
 
 
 class PatchIntegrationTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix' and getattr(os, 'geteuid', lambda: 1)() == 0, 'Unix root ownership test')
+    def test_runtime_access_preserves_private_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'runtime'
+            version = root / installer.VERSION
+            version.mkdir(parents=True)
+            names = ('native_hook.php', 'native_admin.js', 'native_pppoe_help.js',
+                     'instalar_pgcorte_dual.rsc', 'pgcorte_dual.rsc', 'ler_pgcorte_dual.rsc')
+            for name in names:
+                (version / name).write_text('fixture')
+            private = version / 'private-backup'
+            private.write_text('private'); private.chmod(0o600)
+            installer.ensure_runtime_readable(root, gid=os.getgid())
+            self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o750)
+            self.assertEqual(stat.S_IMODE((version / names[0]).stat().st_mode), 0o640)
+            self.assertEqual(stat.S_IMODE(private.stat().st_mode), 0o600)
+            (version / names[0]).unlink()
+            (version / names[0]).symlink_to(private)
+            with self.assertRaises(RuntimeError):
+                installer.ensure_runtime_readable(root, gid=os.getgid())
+
     def package(self, extra=None):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, 'w') as archive:
@@ -47,7 +68,7 @@ class PatchIntegrationTests(unittest.TestCase):
                 return subprocess.CompletedProcess(args, codes[(len(calls) - 1) % 4])
             fake_lock = types.SimpleNamespace(LOCK_EX=1, LOCK_NB=2, flock=lambda *args: None)
             output = io.StringIO()
-            with mock.patch.object(installer.os, 'geteuid', return_value=0, create=True), mock.patch.object(installer, 'configure_modphp', return_value={'status':'fixture'}), mock.patch.object(installer, 'ensure_pgcorte_apparmor', return_value={'status':'fixture'}, side_effect=RuntimeError('fixture AppArmor refusal')if preflight_error else None), mock.patch.object(installer, 'download', side_effect=download), mock.patch.object(installer.subprocess, 'run', side_effect=command), mock.patch.dict('sys.modules', {'fcntl': fake_lock}), contextlib.redirect_stdout(output):
+            with mock.patch.object(installer, 'ensure_runtime_readable', return_value={'status':'fixture'}), mock.patch.object(installer.os, 'geteuid', return_value=0, create=True), mock.patch.object(installer, 'configure_modphp', return_value={'status':'fixture'}), mock.patch.object(installer, 'ensure_pgcorte_apparmor', return_value={'status':'fixture'}, side_effect=RuntimeError('fixture AppArmor refusal')if preflight_error else None), mock.patch.object(installer, 'download', side_effect=download), mock.patch.object(installer.subprocess, 'run', side_effect=command), mock.patch.dict('sys.modules', {'fcntl': fake_lock}), contextlib.redirect_stdout(output):
                 code = installer.install(base / 'logs', base / 'patches')
                 if repeat:
                     marker = base / 'patches' / installer.PACKAGE_NAME / 'local-note.txt'
@@ -154,7 +175,7 @@ class PatchIntegrationTests(unittest.TestCase):
                 payload = buffer.getvalue()
                 def download(url, target, limit):
                     target.write_bytes(payload if url == installer.ZIP_URL else (hashlib.sha256(payload).hexdigest() + '  ' + installer.ARCHIVE_NAME).encode())
-                with mock.patch.object(installer, 'configure_modphp', return_value={'status':'fixture'}), mock.patch.object(installer, 'ensure_pgcorte_apparmor', return_value={'status':'fixture'}), mock.patch.object(installer, 'download', side_effect=download), mock.patch.object(installer.os, 'geteuid', return_value=0), contextlib.redirect_stdout(io.StringIO()):
+                with mock.patch.object(installer, 'ensure_runtime_readable', return_value={'status':'fixture'}), mock.patch.object(installer, 'configure_modphp', return_value={'status':'fixture'}), mock.patch.object(installer, 'ensure_pgcorte_apparmor', return_value={'status':'fixture'}), mock.patch.object(installer, 'download', side_effect=download), mock.patch.object(installer.os, 'geteuid', return_value=0), contextlib.redirect_stdout(io.StringIO()):
                     code = installer.install(base / 'logs', base / 'patches')
                 report = json.loads(next((base / 'logs').glob('*.json')).read_text())
                 self.assertEqual(len(report['steps']), 4)
