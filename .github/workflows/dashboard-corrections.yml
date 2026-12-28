@@ -42,6 +42,7 @@ jobs:
           php scripts/test-reconcile-scope-database.php
           python scripts/test-php-log-retention.py
           python scripts/test-reconcile-log-retention.py
+          python scripts/test-prepare-reconcile-log.py
           python scripts/test-logrotate-overlap.py
           python scripts/test-chrony-sources.py
           python scripts/test-chrony-compatibility.py

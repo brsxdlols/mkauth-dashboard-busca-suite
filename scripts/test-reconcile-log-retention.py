@@ -2,6 +2,7 @@
 """Run the actual installer against isolated paths and a fake logrotate."""
 from pathlib import Path
 import os
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -24,6 +25,8 @@ class RotationTests(unittest.TestCase):
                 path = root/'bin'/filename
                 path.write_text(body)
                 path.chmod(0o755)
+            (root/'prepare-reconcile-log.py').write_bytes(Path(__file__).with_name('prepare-reconcile-log.py').read_bytes())
+            shim=root/'bin/python3';shim.write_text('#!/bin/sh\ncase "$1" in */mkauth-reconcile-log-prepare.py) exit 0;; esac\nexec "'+sys.executable+'" "$@"\n');shim.chmod(0o755)
             source = Path(__file__).with_name('install-radius-log-cleanup.sh').read_text(encoding='utf-8')
             source = source.replace('/usr/sbin/logrotate', str(root/'bin/logrotate'))
             for prefix in ('/etc/', '/opt/', '/var/'):

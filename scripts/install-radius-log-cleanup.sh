@@ -4,9 +4,10 @@ set -eu
 # This exact suite-owned diagnostic log is separate from RADIUS accounting history.
 LOG_FILE=/var/log/mkauth_radius_ppp_reconcile.log
 HELPER=/opt/mk-auth/scripts/mkauth-radius-log-cleanup.sh
+PREPARE=/opt/mk-auth/scripts/mkauth-reconcile-log-prepare.py
 CRON_FILE=/etc/cron.d/mkauth-radius-log-cleanup
 POLICY=/etc/mkauth-suite-reconcile-logrotate.conf
-[ ! -L "$LOG_FILE" ] && [ ! -L "$HELPER" ] && [ ! -L "$POLICY" ] && [ ! -L "$CRON_FILE" ] || exit 1
+[ ! -L "$PREPARE" ] && [ ! -L "$LOG_FILE" ] && [ ! -L "$HELPER" ] && [ ! -L "$POLICY" ] && [ ! -L "$CRON_FILE" ] || exit 1
 command -v logrotate >/dev/null 2>&1 || { echo '[aviso] logrotate ausente; log existente preservado.'; exit 0; }
 EXISTING_GLOBAL=0
 if [ -f "$POLICY" ] && ! grep -q '^# mka-suite-reconcile-logrotate-v1$' "$POLICY"; then
@@ -18,6 +19,8 @@ if grep -rlF "$LOG_FILE" /etc/logrotate.d 2>/dev/null | grep -q .; then
   EXISTING_GLOBAL=1
 fi
 mkdir -p /opt/mk-auth/scripts
+SOURCE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+install -m 0700 "$SOURCE_DIR/prepare-reconcile-log.py" "$PREPARE"
 # Extract only the exact diagnostic-log stanza. Never execute unrelated global
 # rotations: third-party duplicate entries must not abort Suite installation.
 if [ "$EXISTING_GLOBAL" -eq 1 ]; then
@@ -84,12 +87,14 @@ cat > "$HELPER" <<'HELPER_GLOBAL_EOF'
 #!/bin/sh
 set -eu
 # Reuse the global state to avoid rotating the same log twice on the same day.
+python3 /opt/mk-auth/scripts/mkauth-reconcile-log-prepare.py
 exec /usr/sbin/logrotate /etc/mkauth-suite-reconcile-logrotate.conf
 HELPER_GLOBAL_EOF
 else
 cat > "$HELPER" <<'HELPER_EOF'
 #!/bin/sh
 set -eu
+python3 /opt/mk-auth/scripts/mkauth-reconcile-log-prepare.py
 exec /usr/sbin/logrotate -s /var/lib/mkauth-suite-reconcile-logrotate.status /etc/mkauth-suite-reconcile-logrotate.conf
 HELPER_EOF
 fi

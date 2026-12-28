@@ -1,3 +1,11 @@
+## Preparação de log maior que o espaço livre
+
+- Antes do logrotate, detecta quando a cópia copytruncate do log técnico do reconciliador não cabe no disco.
+- Separa o inode antigo, cria um log ativo com proprietário e permissões preservados e compacta o arquivo fechado, sem exigir uma segunda cópia integral.
+- Verifica hash e tamanho após descompactação antes de remover o arquivo antigo. Arquivos ainda abertos ou alterados permanecem preservados para nova tentativa.
+- Arquivos recuperados ficam no diretório privado /var/log/mka-suite-reconcile-recovery; não há truncagem cega, alteração de accounting ou reinício de serviços.
+- A preparação também acompanha o helper periódico para evitar que a mesma situação bloqueie atualizações futuras.
+
 ## Lembretes globais para todos os usuários
 
 - A configuração da Dashboard agora vale para usuários atuais e novos do provedor, com controle separado para chamados e instalações.
