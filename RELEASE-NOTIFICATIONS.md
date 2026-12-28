@@ -1,3 +1,10 @@
+## Lembretes de visitas nas configurações da Dashboard
+
+- Nova seção e atalho no topo para ativar ou desativar separadamente os pop-ups de chamados e instalações.
+- Antecedência de 10 minutos, 5 minutos ou no horário da visita, com salvamento automático por usuário.
+- Usa a mesma API e as mesmas preferências das centrais, preservando CSRF e permissões nativas. Nenhuma alteração no banco ou nos agendamentos.
+- Falhas ao salvar restauram o último valor confirmado; usuários sem permissão não podem alterar a preferência correspondente.
+
 ## Controle de Contratos homologado na Quality
 
 - A instalação e atualização da Suite usam o mesmo instalador oficial e a mesma referência estável do addon independente.

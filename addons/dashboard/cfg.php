@@ -331,7 +331,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                         <h1>Configurações do Dashboard</h1>
                         <p>Personalize os indicadores, alertas e recursos exibidos no sistema.</p>
                     </div>
-                    <div class="cfg-performance-actions"><a href="radius_retention_settings.php" class="mka-performance-launch">Retenção do log RADIUS</a><a href="registration_settings.php" class="mka-performance-launch">Padrões de novos cadastros</a><a href="#mka-time-settings" class="mka-performance-launch">Horário e NTP</a><a href="../busca_inteligente/performance.php" class="mka-performance-launch" data-mka-performance>Executar an&aacute;lise de desempenho</a><span class="cfg-badge"><i class="fa fa-check-circle"></i> Sistema configurável</span></div>
+                    <div class="cfg-performance-actions"><a href="radius_retention_settings.php" class="mka-performance-launch">Retenção do log RADIUS</a><a href="registration_settings.php" class="mka-performance-launch">Padrões de novos cadastros</a><a href="#mka-time-settings" class="mka-performance-launch">Horário e NTP</a><a href="#cfg-topic-visit-reminders" class="mka-performance-launch">Lembretes de visitas</a><a href="../busca_inteligente/performance.php" class="mka-performance-launch" data-mka-performance>Executar an&aacute;lise de desempenho</a><span class="cfg-badge"><i class="fa fa-check-circle"></i> Sistema configurável</span></div>
                 </div>
 
                 <section class="cfg-card cfg-topic" id="cfg-topic-layout">
@@ -559,6 +559,39 @@ if (isset($_SESSION['MM_Usuario'])) {
 
 
                     </div>
+                </section>
+
+                <section class="cfg-card cfg-topic" id="cfg-topic-visit-reminders">
+                    <div class="cfg-card-head"><i class="fa fa-bell" aria-hidden="true"></i><div><h2>Lembretes de visitas</h2><p>Preferências do seu usuário, compartilhadas com as centrais de chamados e instalações. Salvas automaticamente.</p></div></div>
+                    <div data-visit-preferences="ticket">
+                        <div class="cfg-topic-grid">
+                            <div class="form-floating cfg-field">
+                                <select class="form-select" id="visit-ticket-enabled" data-visit-enabled disabled><option value="1">Sim</option><option value="0">Não</option></select>
+                                <label for="visit-ticket-enabled">Exibir lembretes de chamados?</label>
+                            </div>
+                            <div class="form-floating cfg-field">
+                                <select class="form-select" id="visit-ticket-advance" data-visit-advance disabled><option value="10">10 minutos antes</option><option value="5">5 minutos antes</option><option value="0">Na hora exata</option></select>
+                                <label for="visit-ticket-advance">Quando avisar sobre chamados?</label>
+                            </div>
+                        </div>
+                        <p role="status" aria-live="polite">Carregando preferências…</p>
+                        <button type="button" data-visit-retry hidden>Tentar novamente</button>
+                    </div>
+                    <div data-visit-preferences="installation">
+                        <div class="cfg-topic-grid">
+                            <div class="form-floating cfg-field">
+                                <select class="form-select" id="visit-installation-enabled" data-visit-enabled disabled><option value="1">Sim</option><option value="0">Não</option></select>
+                                <label for="visit-installation-enabled">Exibir lembretes de instalações?</label>
+                            </div>
+                            <div class="form-floating cfg-field">
+                                <select class="form-select" id="visit-installation-advance" data-visit-advance disabled><option value="10">10 minutos antes</option><option value="5">5 minutos antes</option><option value="0">Na hora exata</option></select>
+                                <label for="visit-installation-advance">Quando avisar sobre instalações?</label>
+                            </div>
+                        </div>
+                        <p role="status" aria-live="polite">Carregando preferências…</p>
+                        <button type="button" data-visit-retry hidden>Tentar novamente</button>
+                    </div>
+                    <script src="../shared/visit_reminder_preferences.js?v=20261228-1" defer></script>
                 </section>
 
                 <section class="cfg-card cfg-topic" id="cfg-topic-alerts">
