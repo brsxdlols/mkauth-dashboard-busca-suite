@@ -5,6 +5,9 @@ $backup=$argv[2]??'';
 $target=$admin.'/logs_ajax.hhvm';
 $helper=$admin.'/addons/shared/native_activity_performance.php';
 $report=array('status'=>'not_applied');
+
+require_once __DIR__.'/native-activity-permissions.php';
+
 try {
     if (!$backup || !is_dir($backup) || !is_file($target)) throw new RuntimeException('Native activity file or backup unavailable.');
     require $helper;
@@ -13,6 +16,7 @@ try {
         if (!preg_match('/\$mkaActivityOriginal=(\x27[^\x27]+\x27);/',$source,$saved)) throw new RuntimeException('Native activity backup reference missing.');
         $original=substr($saved[1],1,-1);
         if (!is_file($original)) throw new RuntimeException('Native activity original missing.');
+        mka_activity_runtime_permissions($original);
         $source=file_get_contents($original);
     }
     $decoder=mka_activity_decoder_source($source,$original);
@@ -68,7 +72,7 @@ try {
         if (!is_dir($storage) && !mkdir($storage,0755,true)) throw new RuntimeException('Activity original storage unavailable.');
         $saved=$storage.'/logs_ajax-'.hash('sha256',$source).'.hhvm';
         if (!is_file($saved) && file_put_contents($saved,$source,LOCK_EX)===false) throw new RuntimeException('Activity original backup failed.');
-        chmod($saved,0444);
+        mka_activity_runtime_permissions($saved);
         if (hash_file('sha256',$saved)!==hash('sha256',$source)) throw new RuntimeException('Activity original backup checksum differs.');
         if (!copy($target,$backup.'/logs_ajax-before.hhvm')) throw new RuntimeException('Installation rollback backup failed.');
         $wrapper="<?php\n/* mka-suite-native-activity-v1 */\n\$mkaActivityOriginal=".var_export($saved,true).";\nrequire ".var_export($helper,true).";\ntry {\n    \$mkaActivitySource=file_get_contents(\$mkaActivityOriginal);\n    eval('?>'.mka_activity_decoder_source(\$mkaActivitySource,\$mkaActivityOriginal));\n    if (!is_string(\$mkaActivityDecoded)) throw new RuntimeException('Native activity decoding failed.');\n    \$mkaActivityProgram=mka_activity_patch_body(\$mkaActivityDecoded);\n} catch (Throwable \$mkaActivityError) {\n    http_response_code(503);exit('Atividades temporariamente indisponiveis.');\n}\neval(\$mkaActivityProgram);\n";
