@@ -14,6 +14,7 @@ $operator=(string)(!empty($_SESSION['MKA_Usuario'])?$_SESSION['MKA_Usuario']:($_
 if($operator==='')visit_reminder_reply(403,array('error'=>'Sessão administrativa necessária.'));
 $tickets=mka_installation_permission($conn,$operator,'perm_chamados');$installations=mka_installation_permission($conn,$operator,'perm_instalacao');$all=mka_installation_permission($conn,$operator,'perm_instTodosUsuarios');
 if(empty($_SESSION['suite_visit_reminders_csrf']))$_SESSION['suite_visit_reminders_csrf']=bin2hex(random_bytes(32));
+$configure=mka_installation_permission($conn,$operator,'perm_config');
 $csrf=$_SESSION['suite_visit_reminders_csrf'];session_write_close();$conn->set_charset('utf8mb4');
 try {
     $method=$_SERVER['REQUEST_METHOD']??'GET';
@@ -22,8 +23,14 @@ try {
         if(!is_array($data)||!is_string($data['csrf']??null)||!hash_equals($csrf,$data['csrf']))visit_reminder_reply(403,array('error'=>'Recarregue a página para fechar o aviso.'));
         if(($data['action']??'')==='settings'){
             $kind=$data['kind']??'';
+            if(($data['scope']??'')==='global'){
+                try{mka_visit_reminder_global_save($conn,$kind,$data,$configure);}
+                catch(DomainException $e){visit_reminder_reply(403,array('error'=>$e->getMessage()));}
+                catch(InvalidArgumentException $e){visit_reminder_reply(422,array('error'=>$e->getMessage()));}
+                visit_reminder_reply(200,array('ok'=>true,'scope'=>'global','configured'=>true,'settings'=>mka_visit_reminder_global_preferences($conn,$kind)));
+            }
             if(($kind!=='ticket'&&$kind!=='installation')||($kind==='ticket'&&!$tickets)||($kind==='installation'&&!$installations))visit_reminder_reply(403,array('error'=>'Sem permissão para estes lembretes.'));
-            try{mka_visit_reminder_preferences_save($conn,$operator,$kind,$data);}catch(InvalidArgumentException $e){visit_reminder_reply(422,array('error'=>$e->getMessage()));}
+            try{mka_visit_reminder_preferences_save($conn,$operator,$kind,$data);}catch(DomainException $e){visit_reminder_reply(409,array('error'=>$e->getMessage()));}catch(InvalidArgumentException $e){visit_reminder_reply(422,array('error'=>$e->getMessage()));}
             visit_reminder_reply(200,array('ok'=>true,'settings'=>mka_visit_reminder_preferences($conn,$operator,$kind)));
         }
         $id=filter_var($data['id']??null,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>1)));if(!$id)visit_reminder_reply(422,array('error'=>'Aviso inválido.'));
@@ -32,8 +39,14 @@ try {
     if($method!=='GET')visit_reminder_reply(405,array('error'=>'Método não permitido.'));
     if(($_GET['settings']??'')==='1'){
         $kind=$_GET['kind']??'';
+        if(($_GET['scope']??'')==='global'){
+            if(!$configure)visit_reminder_reply(403,array('error'=>'Sem permissão para configurar lembretes globais.'));
+            if(!in_array($kind,array('ticket','installation'),true))visit_reminder_reply(422,array('error'=>'Tipo de lembrete inválido.'));
+            $global=mka_visit_reminder_global_preferences($conn,$kind);
+            visit_reminder_reply(200,array('scope'=>'global','configured'=>$global!==null,'settings'=>$global??mka_visit_reminder_preferences($conn,$operator,$kind),'csrf'=>$csrf));
+        }
         if(($kind!=='ticket'&&$kind!=='installation')||($kind==='ticket'&&!$tickets)||($kind==='installation'&&!$installations))visit_reminder_reply(403,array('error'=>'Sem permissão para estes lembretes.'));
-        visit_reminder_reply(200,array('settings'=>mka_visit_reminder_preferences($conn,$operator,$kind),'csrf'=>$csrf));
+        visit_reminder_reply(200,array('settings'=>mka_visit_reminder_preferences($conn,$operator,$kind),'csrf'=>$csrf,'scope'=>mka_visit_reminder_global_preferences($conn,$kind)!==null?'global':'user'));
     }
     $checkedAt=time();
     $since=filter_var($_GET['since']??null,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>1)));

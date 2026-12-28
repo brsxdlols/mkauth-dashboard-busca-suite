@@ -16,11 +16,11 @@ const server=http.createServer(async(req,res)=>{
   const reply=(code,data)=>{res.statusCode=code;res.end(JSON.stringify(data));};
   if(req.method==='GET'){
    activeReads++;maxReads=Math.max(maxReads,activeReads);await new Promise(r=>setTimeout(r,20));activeReads--;
-   const kind=url.searchParams.get('kind');if(denied&&kind==='installation')return reply(403,{error:'Sem permissão para estes lembretes.'});
-   return reply(200,{csrf:'fixture-csrf',settings:state[kind]});
+   assert.equal(url.searchParams.get('scope'),'global');const kind=url.searchParams.get('kind');if(denied&&kind==='installation')return reply(403,{error:'Sem permissão para estes lembretes.'});
+   return reply(200,{csrf:'fixture-csrf',scope:'global',configured:false,settings:state[kind]});
   }
   let body='';for await(const part of req)body+=part;const data=JSON.parse(body);posts.push(data);
-  assert.equal(data.csrf,'fixture-csrf');assert.equal(data.action,'settings');
+  assert.equal(data.scope,'global');assert.equal(data.csrf,'fixture-csrf');assert.equal(data.action,'settings');
   if(fail){fail=false;return reply(503,{error:'Falha sintética ao salvar.'});}
   state[data.kind]={enabled:data.enabled,advance_minutes:data.advance_minutes};return reply(200,{ok:true,settings:state[data.kind]});
  }
@@ -37,6 +37,7 @@ const server=http.createServer(async(req,res)=>{
    const ready=()=>page.waitForFunction(()=>!document.querySelector('#visit-ticket-enabled').disabled);
    await ready();assert.equal(maxReads,1,'Initial preference reads overlapped');
    assert.equal(await page.$eval('#visit-installation-advance',e=>e.disabled),true);
+   await page.click('[data-visit-preferences="ticket"] [data-visit-apply]');await page.waitForFunction(()=>document.querySelector('[data-visit-preferences="ticket"] [role=status]').textContent.startsWith('Preferências salvas'));assert.equal(posts.at(-1).scope,'global');
    await page.select('#visit-ticket-enabled','0');await page.waitForFunction(()=>document.querySelector('[data-visit-preferences="ticket"] [role=status]').textContent.startsWith('Preferências salvas'));
    assert.equal(state.ticket.enabled,false);assert.equal(state.installation.enabled,false);assert.equal(state.installation.advance_minutes,5);
    await page.select('#visit-installation-enabled','1');await page.waitForFunction(()=>!document.querySelector('#visit-installation-advance').disabled);
@@ -49,7 +50,7 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(await page.$eval('#visit-installation-enabled',e=>e.disabled),true);
    assert((await page.$eval('[data-visit-preferences="installation"] [role=status]',e=>e.textContent)).includes('Sem permissão'));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Settings overflow viewport');
-   console.log('PASS',width,'independent preferences, CSRF, persistence, failed-save rollback, permissions and sequential reads');await page.close();
+   console.log('PASS',width,'global settings, CSRF, persistence, failed-save rollback, permissions and sequential reads');await page.close();
   }
  }finally{
   await browser.close();server.close();

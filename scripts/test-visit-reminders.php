@@ -42,4 +42,15 @@ try {
  $normal=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00');reminder_check(!in_array(8,array_column($normal,'record_id')),'default lookback remains one minute');
  $catchup=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00',strtotime('2026-10-15 10:00:00'));reminder_check(in_array(8,array_column($catchup,'record_id')),'watermark catches exact-time reminder after hidden tab or backoff');
  $bounded=mka_visit_reminders_collect($db,'ana',true,false,false,'2026-10-15 10:05:00',1);reminder_check(!in_array(7,array_column($bounded,'record_id')),'untrusted old watermark cannot scan unbounded history');
+ try{mka_visit_reminder_global_save($db,'ticket',array('enabled'=>false,'advance_minutes'=>5),false);throw new RuntimeException('Unauthorized global write');}catch(DomainException $e){reminder_check($e->getCode()===403&&mka_visit_reminder_global_preferences($db,'ticket')===null,'configuration permission required before global writes');}
+ mka_visit_reminder_global_save($db,'ticket',array('enabled'=>false,'advance_minutes'=>5),true);
+ foreach(array('ana','joao','future-user')as$user)reminder_check(mka_visit_reminder_preferences($db,$user,'ticket')===array('enabled'=>false,'advance_minutes'=>5),'global ticket rule applies to existing and future user '.$user);
+ reminder_check(mka_visit_reminder_preferences($db,'joao','installation')['enabled'],'ticket global rule does not change installation preferences');
+ try{mka_visit_reminder_preferences_save($db,'joao','ticket',array('enabled'=>true,'advance_minutes'=>10));throw new RuntimeException('Global bypass accepted');}catch(DomainException $e){reminder_check($e->getCode()===409,'personal preference cannot override global rule');}
+ mka_visit_reminder_global_save($db,'installation',array('enabled'=>false,'advance_minutes'=>10),true);
+ reminder_check(mka_visit_reminders_collect($db,'ana',true,true,true,'2026-10-15 10:05:00')===array(),'both disabled global rules suppress pending reminders');
+ mka_visit_reminders_schema($db);reminder_check(!mka_visit_reminder_preferences($db,'future-user','installation')['enabled'],'reinstall preserves global disabled setting');
+ mka_visit_reminder_global_save($db,'ticket',array('enabled'=>true,'advance_minutes'=>10),true);
+ reminder_check(mka_visit_reminder_preferences($db,'future-user','ticket')['enabled'],'global re-enable reaches future users');
+ reminder_check(mka_visit_reminders_collect($db,'ana',false,false,false,'2026-10-15 10:05:00')===array(),'global enable never grants native ticket or installation permission');
 }finally{$admin->query('DROP DATABASE `'.$schema.'`');}

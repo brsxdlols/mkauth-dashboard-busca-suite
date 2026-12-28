@@ -30,7 +30,7 @@
   function changePeriod(){hours.disabled=!period.value;custom.hidden=true;custom.required=false;custom.value='';time.value='';fill();if(period.value==='outro'){hours.value='custom';custom.hidden=false;custom.required=true;}approved=false;}
   period.onchange=changePeriod;hours.onchange=()=>{custom.hidden=hours.value!=='custom';custom.required=hours.value==='custom';time.value=hours.value==='custom'?custom.value:hours.value;approved=false;hintText();};custom.oninput=()=>{time.value=custom.value;approved=false;hintText();};date.addEventListener('change',()=>{approved=false;load().catch(e=>hint.textContent=e.message);});
   agenda.onclick=async()=>{
-   try{if(!window.mkaVisitAgenda)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/admin/addons/shared/visit_agenda.js?v=20261016-2';script.onload=resolve;script.onerror=reject;document.head.append(script);});
+   try{if(!window.mkaVisitAgenda)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/admin/addons/shared/visit_agenda.js?v=20261228-global-1';script.onload=resolve;script.onerror=reject;document.head.append(script);});
     await window.mkaVisitAgenda.open({doc,kind,day:date.value,onSelect:async(value,close)=>{if(value.events.length&&!window.confirm('Já há '+value.events.length+' visitas nesta faixa. Organize '+(value.events.length+1)+' equipes para atender simultaneamente. Deseja selecionar mesmo assim?'))return;date.value=value.day;period.value=Number(value.time.slice(0,2))<12?'manha':'tarde';changePeriod();await load();hours.value=value.time;time.value=value.time;hintText();close();}});
    }catch(error){hint.textContent=error.message;}
   };

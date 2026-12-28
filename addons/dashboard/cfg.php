@@ -562,7 +562,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                 </section>
 
                 <section class="cfg-card cfg-topic" id="cfg-topic-visit-reminders">
-                    <div class="cfg-card-head"><i class="fa fa-bell" aria-hidden="true"></i><div><h2>Lembretes de visitas</h2><p>Preferências do seu usuário, compartilhadas com as centrais de chamados e instalações. Salvas automaticamente.</p></div></div>
+                    <div class="cfg-card-head"><i class="fa fa-bell" aria-hidden="true"></i><div><h2>Lembretes de visitas</h2><p>Configuração global do provedor: vale para todos os usuários atuais e novos, em todas as páginas. Alterações salvas automaticamente.</p></div></div>
                     <div data-visit-preferences="ticket">
                         <div class="cfg-topic-grid">
                             <div class="form-floating cfg-field">
@@ -575,6 +575,7 @@ if (isset($_SESSION['MM_Usuario'])) {
                             </div>
                         </div>
                         <p role="status" aria-live="polite">Carregando preferências…</p>
+                        <button type="button" class="mka-performance-launch" data-visit-apply disabled>Aplicar para todos</button>
                         <button type="button" data-visit-retry hidden>Tentar novamente</button>
                     </div>
                     <div data-visit-preferences="installation">
@@ -589,9 +590,10 @@ if (isset($_SESSION['MM_Usuario'])) {
                             </div>
                         </div>
                         <p role="status" aria-live="polite">Carregando preferências…</p>
+                        <button type="button" class="mka-performance-launch" data-visit-apply disabled>Aplicar para todos</button>
                         <button type="button" data-visit-retry hidden>Tentar novamente</button>
                     </div>
-                    <script src="../shared/visit_reminder_preferences.js?v=20261228-1" defer></script>
+                    <script src="../shared/visit_reminder_preferences.js?v=20261228-global-1" defer></script>
                 </section>
 
                 <section class="cfg-card cfg-topic" id="cfg-topic-alerts">

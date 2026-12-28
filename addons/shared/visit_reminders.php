@@ -16,12 +16,26 @@ function mka_visit_reminders_schema($db) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 function mka_visit_reminder_preferences($db,$operator,$kind) {
-    $q=$db->prepare('SELECT enabled,advance_minutes FROM suite_visit_reminder_preferences WHERE operator=? AND kind=?');
+    $q=$db->prepare("SELECT enabled,advance_minutes FROM suite_visit_reminder_preferences WHERE (operator=? OR operator='') AND kind=? ORDER BY (operator='') DESC LIMIT 1");
     $q->bind_param('ss',$operator,$kind);$q->execute();$row=$q->get_result()->fetch_assoc();
     return array('enabled'=>$row?(bool)$row['enabled']:true,'advance_minutes'=>$row?(int)$row['advance_minutes']:10);
 }
+// Empty operator is reserved for provider-wide settings; no native login can use it.
+function mka_visit_reminder_global_preferences($db,$kind) {
+    $q=$db->prepare("SELECT enabled,advance_minutes FROM suite_visit_reminder_preferences WHERE operator='' AND kind=?");
+    $q->bind_param('s',$kind);$q->execute();$row=$q->get_result()->fetch_assoc();
+    return $row?array('enabled'=>(bool)$row['enabled'],'advance_minutes'=>(int)$row['advance_minutes']):null;
+}
+function mka_visit_reminder_global_save($db,$kind,$data,$allowed) {
+    if(!$allowed)throw new DomainException('Sem permissão para configurar lembretes globais.',403);
+    if(!in_array($kind,array('ticket','installation'),true)||!is_bool($data['enabled']??null)||!in_array($data['advance_minutes']??null,array(0,5,10),true))throw new InvalidArgumentException('Escolha se deseja mostrar o pop-up e um horário válido.');
+    $enabled=$data['enabled']?1:0;$minutes=$data['advance_minutes'];
+    $q=$db->prepare("INSERT INTO suite_visit_reminder_preferences(operator,kind,enabled,advance_minutes) VALUES('',?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),advance_minutes=VALUES(advance_minutes)");
+    $q->bind_param('sii',$kind,$enabled,$minutes);$q->execute();
+}
 function mka_visit_reminder_preferences_save($db,$operator,$kind,$data) {
     if($operator===''||!in_array($kind,array('ticket','installation'),true)||!is_bool($data['enabled']??null)||!in_array($data['advance_minutes']??null,array(0,5,10),true))throw new InvalidArgumentException('Escolha se deseja mostrar o pop-up e um horário válido.');
+    if(mka_visit_reminder_global_preferences($db,$kind)!==null)throw new DomainException('Esta configuração é global. Altere nas configurações da Dashboard.',409);
     $enabled=$data['enabled']?1:0;$minutes=$data['advance_minutes'];
     $q=$db->prepare('INSERT INTO suite_visit_reminder_preferences(operator,kind,enabled,advance_minutes) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),advance_minutes=VALUES(advance_minutes)');
     $q->bind_param('ssii',$operator,$kind,$enabled,$minutes);$q->execute();

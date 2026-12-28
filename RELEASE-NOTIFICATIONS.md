@@ -1,3 +1,10 @@
+## Lembretes globais para todos os usuários
+
+- A configuração da Dashboard agora vale para usuários atuais e novos do provedor, com controle separado para chamados e instalações.
+- Botão Aplicar para todos permite promover os valores já selecionados. As preferências individuais não sobrescrevem uma regra global.
+- Edição global exige perm_config e CSRF; ativar lembretes não amplia as permissões de acesso aos atendimentos.
+- Reutiliza a tabela própria existente e preserva as preferências anteriores até a aplicação explícita da regra global.
+
 ## Lembretes de visitas nas configurações da Dashboard
 
 - Nova seção e atalho no topo para ativar ou desativar separadamente os pop-ups de chamados e instalações.
