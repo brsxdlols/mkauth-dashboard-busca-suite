@@ -32,12 +32,14 @@ found = []
 for path in sorted(Path('/etc/logrotate.d').iterdir()):
     if not path.is_file() or path.is_symlink(): continue
     source = path.read_text()
-    # A literal, single-log block only; do not borrow wildcard/multi-log rules.
-    pattern = r'(?m)^[ \t]*'+re.escape(log)+r'[ \t\r\n]*\{([^{}]*)\}'
-    for match in re.finditer(pattern, source):
-        if any(line.strip() and not line.lstrip().startswith('#') for line in source[:match.start()].splitlines()[-1:]):
-            raise SystemExit('Politica agrupada nao reconhecida; arquivo original preservado: '+str(path))
-        body = match.group(1)
+    # Literal grouped paths may share a policy. Extract only our own log;
+    # never rotate the other members or execute hooks from a grouped stanza.
+    for match in re.finditer(r'([^{}]+)\{([^{}]*)\}', source):
+        paths = shlex.split(match.group(1), comments=True)
+        if log not in paths: continue
+        if not paths or any(not p.startswith('/') or any(c in p for c in '*?[]') for p in paths):
+            raise SystemExit('Cabecalho personalizado nao suportado; original preservado: '+str(path))
+        body = match.group(2)
         tokens = shlex.split(body, comments=True)
         flags = {'daily','weekly','monthly','yearly','hourly','missingok','notifempty','ifempty',
                  'compress','nocompress','delaycompress','nodelaycompress','copytruncate',

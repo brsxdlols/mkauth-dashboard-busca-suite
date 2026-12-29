@@ -9,13 +9,15 @@ import unittest
 
 
 class RotationTests(unittest.TestCase):
-    def install(self, existing=False, unsafe=False):
+    def install(self, existing=False, unsafe=False, grouped=False):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             for directory in ('etc/logrotate.d', 'etc/cron.d', 'opt/mk-auth/scripts', 'var/log', 'bin'):
                 (root/directory).mkdir(parents=True)
             policy = root/'etc/logrotate.d/existing'
             original = str(root)+'/var/log/mkauth_radius_ppp_reconcile.log { daily rotate 14 copytruncate }\n'
+            if grouped:
+                original=original.replace(" { daily", "\n"+str(root)+"/var/log/docker.log\n { daily")
             if existing:
                 if unsafe: original=original.replace('copytruncate','copytruncate postrotate touch /tmp/not-allowed endscript')
                 policy.write_text(original, encoding='utf-8')
@@ -48,7 +50,9 @@ class RotationTests(unittest.TestCase):
             self.assertIn('7,17,27,37,47,57', cron)
             if existing:
                 self.assertEqual(policy.read_text(), original)
-                self.assertIn('rotate 14',(root/'etc/mkauth-suite-reconcile-logrotate.conf').read_text())
+                extracted=(root/'etc/mkauth-suite-reconcile-logrotate.conf').read_text()
+                self.assertIn('rotate 14',extracted)
+                self.assertNotIn('docker.log',extracted)
                 self.assertIn('mkauth-suite-reconcile-logrotate.conf', helper.read_text())
                 self.assertNotIn('/etc/logrotate.conf', helper.read_text())
             else:
@@ -64,6 +68,12 @@ class RotationTests(unittest.TestCase):
 
     def test_custom_rotation_hooks_are_not_copied_or_executed(self):
         self.install(existing=True,unsafe=True)
+
+    def test_grouped_literal_policy_preserved(self):
+        self.install(existing=True,grouped=True)
+
+    def test_grouped_scripts_are_refused(self):
+        self.install(existing=True,unsafe=True,grouped=True)
 
     def test_fresh_and_repeat(self):
         self.install()
