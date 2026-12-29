@@ -116,7 +116,7 @@ def ensure_runtime_readable(root=Path('/usr/local/share/mkauth-pgcorte-dual'), g
     import grp
     if gid is None:
         gid = grp.getgrnam('www-data').gr_gid
-    version = root / VERSION
+    version = root / ('v' + VERSION)
     paths = [root, version] + [version / name for name in (
         'native_hook.php', 'native_admin.js', 'native_pppoe_help.js',
         'instalar_pgcorte_dual.rsc', 'pgcorte_dual.rsc', 'ler_pgcorte_dual.rsc')]

@@ -25,7 +25,7 @@ class PatchIntegrationTests(unittest.TestCase):
     def test_runtime_access_preserves_private_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / 'runtime'
-            version = root / installer.VERSION
+            version = root / ('v' + installer.VERSION)
             version.mkdir(parents=True)
             names = ('native_hook.php', 'native_admin.js', 'native_pppoe_help.js',
                      'instalar_pgcorte_dual.rsc', 'pgcorte_dual.rsc', 'ler_pgcorte_dual.rsc')
