@@ -26,7 +26,15 @@ class FinalPermissions(unittest.TestCase):
             (root/'external-addon').symlink_to(external,target_is_directory=True)
             def metadata(path):
                 info=path.stat();return info.st_uid,info.st_gid,stat.S_IMODE(info.st_mode)
-            paths=[root,page,loader,tmp,private,secret,outside,root/'foreign-addon']
+            # The contract installer owns its permissions, including logs.
+            contracts=root/'contratos'
+            logs=contracts/'logs'
+            logs.mkdir(parents=True)
+            logs.chmod(0o775)
+            code=contracts/'index.php'
+            code.write_text('<?php // fixture')
+            code.chmod(0o755)
+            paths=[contracts,logs,code,root,page,loader,tmp,private,secret,outside,root/'foreign-addon']
             before={p:metadata(p)for p in paths}
             module.apply(root,base/'backup',all_addons=True)
             account=pwd.getpwnam('www-data')
@@ -35,7 +43,7 @@ class FinalPermissions(unittest.TestCase):
             self.assertEqual(metadata(root/'foreign-addon')[2],0o755)
             self.assertEqual(metadata(page)[2],0o600);self.assertEqual(metadata(loader)[2],0o640)
             self.assertEqual(metadata(tmp)[2],0o770)
-            for p in [private,secret,outside]:self.assertEqual(metadata(p),before[p])
+            for p in [contracts,logs,code,private,secret,outside]:self.assertEqual(metadata(p),before[p])
             self.assertTrue((root/'external-addon').is_symlink())
             module.apply(root,base/'repeat',all_addons=True);self.assertFalse((base/'repeat').exists())
             module.restore(root,base/'backup'/'addon-permissions.json')

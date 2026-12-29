@@ -16,7 +16,7 @@ def apply(root, backup, owner=None, all_addons=False):
         except KeyError: pass
     if account is None: raise RuntimeError('Usuario web nao encontrado; revise as permissoes.')
     targets = [root]
-    names = sorted(p.name for p in root.iterdir() if p.name.lower() not in PRIVATE) if all_addons else NAMES
+    names = sorted(p.name for p in root.iterdir() if p.name.lower() not in PRIVATE and p.name != 'contratos') if all_addons else NAMES
     for name in names:
         base = root / name
         if base.is_symlink():
