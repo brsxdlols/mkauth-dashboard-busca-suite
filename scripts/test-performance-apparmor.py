@@ -12,6 +12,25 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class PerformancePolicyTests(unittest.TestCase):
+    def test_legacy_fpm_locks_preserve_policy_and_rollback(self):
+        for valid in (True,False):
+            with tempfile.TemporaryDirectory() as d:
+                root=Path(d);profile=root/'usr.sbin.php-fpm7.3'
+                original='/usr/sbin/php-fpm7.3 {\n audit deny network inet,\n /tmp/** rw,\n}\n'
+                profile.write_text(original);backup=root/'backup'
+                result=SimpleNamespace(returncode=0 if valid else 1,stdout='',stderr='fixture')
+                with patch.object(module.subprocess,'run',return_value=result):
+                    if valid:
+                        self.assertTrue(module.install_legacy_indicator_locks(root,backup,'/parser'))
+                        self.assertIn('audit deny network inet',profile.read_text())
+                        self.assertIn('mkauth-suite-indicator-locks',profile.read_text())
+                        self.assertEqual((root/'local/mkauth-suite-indicator-locks').read_text(),module.LOCK_RULES)
+                        self.assertTrue((backup/'rollback-legacy-php-locks.sh').exists())
+                    else:
+                        with self.assertRaises(RuntimeError):module.install_legacy_indicator_locks(root,backup,'/parser')
+                        self.assertEqual(profile.read_text(),original)
+                        self.assertFalse((root/'local/mkauth-suite-indicator-locks').exists())
+
     def test_existing_parser_does_not_download_or_reload(self):
         with patch.object(module.shutil,'which',return_value='/usr/sbin/apparmor_parser'),patch.object(module.subprocess,'run') as run:
             self.assertEqual(module.find_parser(Path('/unused')),'/usr/sbin/apparmor_parser');run.assert_not_called()

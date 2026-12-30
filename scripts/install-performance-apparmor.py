@@ -87,6 +87,53 @@ def install_apache_indicator_locks(root, backup, loader):
     print('[apparmor] Travas dos indicadores autorizadas no Apache administrativo.')
     return True
 
+def install_legacy_indicator_locks(root, backup, loader):
+    applied = []
+    local = root / 'local/mkauth-suite-indicator-locks'
+    previous = local.read_bytes() if local.exists() else None
+    include = '  #include if exists <local/mkauth-suite-indicator-locks>'
+    profiles = []
+    if local.is_symlink(): raise ValueError('Inclusao AppArmor simbolica preservada.')
+    for profile in sorted(root.glob('usr.sbin.php-fpm*')):
+        if not re.fullmatch(r'usr[.]sbin[.]php-fpm[0-9]+[.][0-9]+', profile.name): continue
+        if profile.is_symlink(): raise ValueError('Perfil PHP-FPM simbolico preservado.')
+        source = profile.read_text()
+        executable = '/usr/sbin/' + profile.name[len('usr.sbin.'):]
+        if not re.search(r'(?m)^'+re.escape(executable)+r'(?:\s+flags=\([^)]*\))?\s*\{', source): continue
+        if not re.search(r'\n}\s*$', source): raise ValueError('Fim do perfil PHP-FPM nao reconhecido.')
+        candidate = source if include in source else re.sub(r'\n}(\s*)$', '\n'+include+'\n}'+r'\1', source)
+        profiles.append((profile, source, candidate))
+    if not profiles: return False
+    backup.mkdir(parents=True, exist_ok=True)
+    if previous is not None: (backup/'legacy-locks-before').write_bytes(previous)
+    try:
+        local.parent.mkdir(exist_ok=True);local.write_text(LOCK_RULES);local.chmod(0o644)
+        for profile, source, candidate in profiles:
+            shutil.copy2(profile, backup/(profile.name+'.before'))
+            profile.write_text(candidate);applied.append((profile,source))
+        for profile, _, _ in profiles:
+            result=subprocess.run([loader,'-Q','-T',str(profile)],capture_output=True,text=True)
+            if result.returncode: raise RuntimeError('Validacao PHP-FPM recusada: '+result.stderr)
+        for profile, _, _ in profiles:
+            result=subprocess.run([loader,'-r','-T',str(profile)],capture_output=True,text=True)
+            if result.returncode: raise RuntimeError('Recarga PHP-FPM recusada: '+result.stderr)
+    except Exception:
+        for profile, source in applied: profile.write_text(source)
+        if previous is None:
+            if local.exists(): local.unlink()
+        else: local.write_bytes(previous)
+        for profile,_ in applied: subprocess.run([loader,'-r','-T',str(profile)],capture_output=True)
+        raise
+    commands=['#!/bin/sh','set -eu']
+    for profile,_,_ in profiles:
+        commands.append('cp -p '+shlex.quote(str(backup/(profile.name+'.before')))+' '+shlex.quote(str(profile)))
+    commands.append('rm -f '+shlex.quote(str(local)) if previous is None else 'cp -p '+shlex.quote(str(backup/'legacy-locks-before'))+' '+shlex.quote(str(local)))
+    for profile,_,_ in profiles: commands.append(shlex.quote(loader)+' -r -T '+shlex.quote(str(profile)))
+    rollback=backup/'rollback-legacy-php-locks.sh';rollback.write_text('\n'.join(commands)+'\n');rollback.chmod(0o700)
+    print('[apparmor] Travas privadas dos indicadores autorizadas no PHP-FPM legado.')
+    return True
+
+
 def archived_parser_package(apt, package, os_release=Path('/etc/os-release'), keyring=Path('/usr/share/keyrings/debian-archive-keyring.gpg')):
     # MK-AUTH 25.x may still use Debian 10 after the public Buster mirror retired.
     # Use private APT state and a signed official archive, never rewrite system sources.
@@ -175,6 +222,7 @@ def main():
     backup.chmod(0o700)
     ensure_securityfs(backup)
     loader = find_parser(backup)
+    install_legacy_indicator_locks(root, backup, loader)
     install_apache_indicator_locks(root, backup, loader)
     if not (root / "sistema.php-admin").is_file():
         print('[apparmor] Perfil PHP separado ausente; verificacao Apache concluida.')
