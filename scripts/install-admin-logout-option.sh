@@ -2,7 +2,8 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo '[erro] Execute como root.' >&2; exit 1; }
 admin=/opt/mk-auth/admin
-[ -f "$admin/addons/shared/notification_bootstrap.php" ] || { echo '[erro] Este patch requer a Suite instalada.' >&2; exit 1; }
+[ -f "$admin/conf_admin.hhvm" ] || [ -f "$admin/conf_admin.php" ] || { echo '[erro] Tela nativa de recursos do MK-AUTH nao encontrada.' >&2; exit 1; }
+[ -f "$admin/scripts/mk-auth.js" ] || [ -f "$admin/addons/addon.js" ] || { echo '[erro] Carregador nativo do MK-AUTH nao encontrado.' >&2; exit 1; }
 for required in curl python3 php; do command -v "$required" >/dev/null || { echo "[erro] Comando ausente: $required" >&2; exit 1; }; done
 stage=$(mktemp -d /tmp/mka-logout-option.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
