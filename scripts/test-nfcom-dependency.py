@@ -28,6 +28,7 @@ cp "$FISCAL_FIXTURE" "$1"
             # Exercise CRLF normalization too. This fixture only writes a test marker.
             fixture.write_bytes(b'#!/bin/sh\r\nprintf installed > "$FISCAL_MARKER"\r\n')
             admin = base / 'admin'
+            (base/'print_pdf/nfcom/modelo01').mkdir(parents=True)
             package = admin / 'addons/gerador_nf_dici'
             (package/'print').mkdir(parents=True)
             (package/'.installed-version').write_text('fixture-version\n')
@@ -58,6 +59,30 @@ cp "$FISCAL_FIXTURE" "$1"
             curl.write_text('#!/bin/sh\nexit 22\n')
             self.assertNotEqual(subprocess.run(command, env=env).returncode, 0)
             self.assertFalse(marker.exists())
+
+    def test_missing_native_model_skips_only_nfcom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);admin=base/'admin';bins=base/'bin';bins.mkdir()
+            existing=admin/'addons/gerador_nf_dici/keep';existing.parent.mkdir(parents=True)
+            existing.write_text('existing fiscal data')
+            dici=admin/'addons/dici';dici.mkdir()
+            marker=base/'called';download=base/'download-url'
+            fixture=base/'fixture.sh'
+            fixture.write_text('#!/bin/sh\necho installed > "$FISCAL_MARKER"\necho fixture > "$DICI_VERSION"\n')
+            curl=bins/'curl';curl.write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$DOWNLOAD_URL"\nwhile [ "$1" != "-o" ]; do shift; done\nshift\ncp "$FISCAL_FIXTURE" "$1"\n');curl.chmod(0o755)
+            runner=base/'runner.sh';runner.write_text((ROOT/'scripts/install-nfcom-dependency.sh').read_text().replace('/opt/mk-auth/admin',str(admin)))
+            env=dict(os.environ,PATH=str(bins)+os.pathsep+os.environ['PATH'],FISCAL_FIXTURE=str(fixture),FISCAL_MARKER=str(marker),DICI_VERSION=str(dici/'.installed-version'),DOWNLOAD_URL=str(download))
+            command=['bash',str(runner),str(admin),str(base/'backup')]
+            result=subprocess.run(command,env=env,check=True,capture_output=True,text=True)
+            self.assertIn('[aviso] NFCom nativo ausente',result.stdout)
+            self.assertIn('mkauth-dici/main/install.sh',download.read_text())
+            self.assertNotIn('mkauth-gerador-nfcom',download.read_text())
+            self.assertEqual(existing.read_text(),'existing fiscal data')
+            self.assertTrue((base/'backup/nfcom-status').exists())
+            self.assertFalse((base/'backup/nfcom-installed-version').exists())
+            self.assertTrue(marker.exists())
+            fixture.write_text('#!/bin/sh\nexit 9\n')
+            self.assertNotEqual(subprocess.run(command,env=env,capture_output=True).returncode,0)
 
     def test_alternative_root_never_runs_fixed_root_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
