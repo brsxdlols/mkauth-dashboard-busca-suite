@@ -20,3 +20,9 @@ assert b"function other(){window.location.href = 'login.hhvm';}" in patched
 assert module.patch_native_login(patched)==patched
 assert b'addons/(?:dashboard' in module.HOME_BLOCK
 print('PASS native logout login URL and scoped cached-client alias')
+
+header=Path(__file__).resolve().parents[1].joinpath('addons/shared/admin_header.js').read_bytes()
+assert header.isascii(), 'Shared native header must not depend on document charset'
+assert b'Conex\\u00f5es de usu\\u00e1rios:' in header
+assert b'Minhas sess\\u00f5es:' in header
+print('PASS charset-independent native administrative labels')

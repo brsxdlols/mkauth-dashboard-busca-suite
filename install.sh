@@ -494,6 +494,9 @@ mkdir -p /var/lib/mkauth-suite-performance
 chmod 2770 /var/lib/mkauth-suite-performance
 if getent group www-data >/dev/null 2>&1; then chgrp www-data /var/lib/mkauth-suite-performance; fi
 if command -v python3 >/dev/null 2>&1; then
+  if [ "${TARGET_ADMIN_DIR}" = /opt/mk-auth/admin ]; then
+    python3 "${SCRIPT_DIR}/scripts/prepare-suite-runtime.py" "${BACKUP_DIR}/private-runtime"
+  fi
   python3 "${SCRIPT_DIR}/scripts/install-performance-apparmor.py" "${BACKUP_DIR}/apparmor" || echo '[aviso] AppArmor preservado; o diagnostico pode nao conseguir gravar arquivos privados.'
 fi
 touch /var/lib/mkauth-suite-performance/optimization.lock
