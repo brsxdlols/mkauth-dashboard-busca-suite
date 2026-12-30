@@ -14,6 +14,8 @@ jobs:
         run: python3 scripts/test-caixa-dependency.py
       - name: Test official NFCom DICI and traffic dependency routing
         run: python3 scripts/test-nfcom-dependency.py
+      - name: Test standalone logout option and rollback
+        run: sudo python3 scripts/test-admin-logout-installer.py
       - name: Test cleanup retention rollback and installation
         run: python3 scripts/test-cleanup.py
       - name: Test installer progress and failure reporting
