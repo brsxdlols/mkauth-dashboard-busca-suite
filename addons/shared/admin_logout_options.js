@@ -4,11 +4,22 @@ function mount(){
  const fields=Array.from(document.querySelectorAll('input[type="radio"]'));
  const first=fields.find(input=>input.value==='180'&&fields.some(other=>other.name===input.name&&other.value==='600'));
  if(!first||document.getElementById('mka-admin-extended-logout'))return;
- const anchor=first.closest('label')||first;
- const parent=anchor.parentElement;
- const label=document.createElement('label');label.className='radio';label.style.marginLeft='12px';
- const input=document.createElement('input');input.type='radio';input.name=first.name;input.value='525600';input.id='mka-admin-extended-logout';
- label.append(input,document.createTextNode(' 365 dias (prazo estendido)'));parent.append(label);
+ const group=fields.filter(field=>field.name===first.name);
+ const last=group[group.length-1];
+ const nativeLabel=first.labels&&first.labels[0];
+ const input=first.cloneNode(false);input.value='525600';input.id='mka-admin-extended-logout';input.checked=false;input.defaultChecked=false;input.removeAttribute('checked');
+ const label=nativeLabel?nativeLabel.cloneNode(false):document.createElement('label');label.removeAttribute('id');label.htmlFor=input.id;
+ label.textContent='365 dias (prazo estendido)';
+ let parent;
+ if(nativeLabel&&!nativeLabel.contains(first)){
+  parent=first.parentElement;
+  const lastLabel=last.labels&&last.labels[0];
+  const anchor=lastLabel&&lastLabel.parentElement===parent?lastLabel:last;
+  anchor.after(input,label);
+ }else{
+  const anchor=last.closest('label')||last;parent=anchor.parentElement;
+  label.className=nativeLabel?nativeLabel.className:'radio';label.prepend(input,document.createTextNode(' '));anchor.after(label);
+ }
  const note=document.createElement('p');note.className='help';note.textContent='Op\u00e7\u00e3o global. N\u00e3o equivale a nunca expirar: o navegador e a limpeza de sess\u00f5es podem encerrar o acesso antes. O logout manual continua funcionando. Evite em computadores compartilhados. Use Gravar para salvar.';parent.append(note);
  let changed=false;for(const field of [...fields,input])if(field.name===first.name)field.addEventListener('change',()=>{changed=true;});
  fetch('/admin/addons/dashboard/admin_logout_value.php',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('unavailable');return r.json();}).then(data=>{if(!changed&&data.minutes===525600)input.checked=true;}).catch(()=>{});
