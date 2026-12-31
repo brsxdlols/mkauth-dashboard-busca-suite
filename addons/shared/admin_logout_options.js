@@ -21,7 +21,8 @@ function mount(){
  }
  const note=document.createElement('p');note.className='help';note.textContent='Op\u00e7\u00e3o global. N\u00e3o equivale a nunca expirar: o navegador e a limpeza de sess\u00f5es podem encerrar o acesso antes. O logout manual continua funcionando. Evite em computadores compartilhados. Use Gravar para salvar.';parent.append(note);
  let changed=false;for(const field of [...fields,input])if(field.name===first.name)field.addEventListener('change',()=>{changed=true;});
- fetch('/admin/addons/dashboard/admin_logout_value.php',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('unavailable');return r.json();}).then(data=>{if(!changed&&data.minutes===525600)input.checked=true;}).catch(()=>{});
+ const savedStatus=document.createElement('p');savedStatus.className='help';savedStatus.setAttribute('role','status');savedStatus.hidden=true;parent.append(savedStatus);
+ fetch('/admin/addons/dashboard/admin_logout_value.php',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{if(!Number.isInteger(data.minutes))throw Error('resposta inesperada');if(!changed&&data.minutes===525600)input.checked=true;}).catch(error=>{savedStatus.hidden=false;savedStatus.textContent='N\u00e3o foi poss\u00edvel confirmar o prazo salvo ('+error.message+'). A sele\u00e7\u00e3o na tela pode n\u00e3o refletir o valor gravado.';});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

@@ -30,6 +30,15 @@ const puppeteer=require(process.env.PUPPETEER_MODULE_PATH||'puppeteer-core');
   assert.equal(await page.$eval('form',f=>new FormData(f).get('timelogout')),'525600');
   await page.close();
  }
+
+ const failed=await browser.newPage();await failed.setRequestInterception(true);
+ failed.on('request',r=>r.url().includes('admin_logout_value.php')?r.respond({status:403,contentType:'application/json',body:'{}'}):r.respond({status:200,contentType:'text/html',body:'<form><label><input type="radio" name="timelogout" value="180">180</label><label><input type="radio" name="timelogout" value="600" checked>600</label></form>'}));
+ await failed.goto('http://fixture.local/admin/conf_admin.hhvm');
+ await failed.addScriptTag({content:fs.readFileSync(path.join(root,'addons/shared/admin_logout_options.js'),'utf8')});
+ await failed.waitForFunction(()=>{const n=document.querySelector('[role=status]');return n&&!n.hidden&&n.textContent.includes('HTTP 403');});
+ assert.equal(await failed.$eval('#mka-admin-extended-logout',n=>n.checked),false);
+ const error=await failed.$eval('[role=status]',n=>n.textContent);assert(error.startsWith('Não foi possível confirmar'));
+ await failed.close();
  console.log('PASS: native and nested radio styles, equal dimensions/baseline, selection, accents and form payload');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

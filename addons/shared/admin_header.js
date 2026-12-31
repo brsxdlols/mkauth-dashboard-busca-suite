@@ -1,6 +1,6 @@
 (function(){'use strict';
-const version='20261230-headerfix1';if(window.mkaAdminHeaderVersion===version)return;window.mkaAdminHeaderVersion=version;
-if(typeof location!=='undefined'&&/\/admin\/conf_admin\.(?:hhvm|php)$/.test(location.pathname)){const script=document.createElement('script');script.src='/admin/addons/shared/admin_logout_options.js?v=20261230-5';document.head.append(script);}
+const version='20261231-logoutread1';if(window.mkaAdminHeaderVersion===version)return;window.mkaAdminHeaderVersion=version;
+if(typeof location!=='undefined'&&/\/admin\/conf_admin\.(?:hhvm|php)$/.test(location.pathname)){const script=document.createElement('script');script.src='/admin/addons/shared/admin_logout_options.js?v=20261231-1';document.head.append(script);}
 if(typeof location!=='undefined'&&/\/admin\/ramal_alt\.hhvm$/.test(location.pathname)){const script=document.createElement('script');script.src='/admin/addons/shared/ramal_api_password.js?v=20261127-1';script.defer=true;document.head.append(script);}
 const styleId='mka-admin-header-style';if(!document.getElementById(styleId)){const link=document.createElement('link');link.id=styleId;link.rel='stylesheet';link.href='/admin/addons/shared/admin_header.css?v='+version;document.head.append(link);}
 let state=null,sessionUrl='/admin/addons/dashboard/web_sessions.php';

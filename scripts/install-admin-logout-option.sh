@@ -22,7 +22,7 @@ if any(p.is_symlink() for p in [base]+list(base.parents)):raise RuntimeError('Ba
 base.mkdir(parents=True,exist_ok=True)
 backup=Path(tempfile.mkdtemp(prefix='suite-logout-'+time.strftime('%Y%m%d-%H%M%S')+'-',dir=str(base)));backup.chmod(0o700)
 start=b'/* MKA-LOGOUT-OPTION-START */';end=b'/* MKA-LOGOUT-OPTION-END */'
-block=start+b"\n;(function(){if(!/\\/admin\\/conf_admin\\.(?:hhvm|php)$/.test(location.pathname))return;var s=document.createElement('script');s.charset='utf-8';s.src='/admin/addons/shared/admin_logout_options.js?v=20261230-5';document.head.appendChild(s);})();\n"+end+b'\n'
+block=start+b"\n;(function(){if(!/\\/admin\\/conf_admin\\.(?:hhvm|php)$/.test(location.pathname))return;var s=document.createElement('script');s.charset='utf-8';s.src='/admin/addons/shared/admin_logout_options.js?v=20261231-1';document.head.appendChild(s);})();\n"+end+b'\n'
 changes=[]
 for relative in ('addons/shared/admin_logout_options.js','addons/dashboard/admin_logout_value.php','addons/addon.js','scripts/mk-auth.js'):
  target=admin/relative
